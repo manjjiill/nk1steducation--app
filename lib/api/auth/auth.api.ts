@@ -1,0 +1,226 @@
+import {
+  clearTokens,
+  getAccessToken,
+  saveTokens,
+} from "../../auth/token-store";
+import { apiFetch } from "../client";
+import type {
+  AuthResponse,
+  ForgotPasswordInput,
+  ForgotPasswordResponse,
+  GoogleLoginInput,
+  LoginInput,
+  RegisterInput,
+  ResetPasswordInput,
+  UpdatePasswordInput,
+  UpdateProfileInput,
+  User,
+  UserResponse,
+} from "./auth.type";
+
+function extractAuthData(response: AuthResponse): {
+  user: User;
+  accessToken: string;
+  refreshToken?: string;
+} {
+  const user = response?.data?.user;
+  const accessToken = response?.data?.accessToken;
+  const refreshToken = response?.data?.refreshToken;
+
+  if (response.status !== "success") {
+    throw new Error("Authentication failed");
+  }
+
+  if (!user) {
+    throw new Error("User not found in auth response");
+  }
+
+  if (!accessToken) {
+    throw new Error("Access token not found in auth response");
+  }
+
+  return {
+    user,
+    accessToken,
+    refreshToken,
+  };
+}
+
+export async function login(input: LoginInput): Promise<User> {
+  const response = await apiFetch<AuthResponse>("/v2/mobile-auth/login", {
+    method: "POST",
+    auth: false,
+    body: JSON.stringify(input),
+  });
+
+  const { user, accessToken, refreshToken } = extractAuthData(response);
+
+  await saveTokens({
+    accessToken,
+    refreshToken,
+  });
+
+  return user;
+}
+
+export async function register(input: RegisterInput): Promise<User> {
+  const response = await apiFetch<AuthResponse>("/v2/mobile-auth/signup", {
+    method: "POST",
+    auth: false,
+    body: JSON.stringify(input),
+  });
+
+  const { user, accessToken, refreshToken } = extractAuthData(response);
+
+  await saveTokens({
+    accessToken,
+    refreshToken,
+  });
+
+  return user;
+}
+
+export async function logout(): Promise<void> {
+  await clearTokens();
+
+  try {
+    await apiFetch<void>("/v2/mobile-auth/logout", {
+      method: "DELETE",
+      auth: false,
+    });
+  } catch {}
+}
+
+export async function resetPassword(input: ResetPasswordInput): Promise<User> {
+  const response = await apiFetch<AuthResponse>(
+    "/v2/mobile-auth/reset-my-password",
+    {
+      method: "PATCH",
+      auth: false,
+      body: JSON.stringify(input),
+    },
+  );
+
+  const { user, accessToken, refreshToken } = extractAuthData(response);
+
+  await saveTokens({
+    accessToken,
+    refreshToken,
+  });
+
+  return user;
+}
+
+export async function getCurrentUser(): Promise<User | null> {
+  try {
+    const token = await getAccessToken();
+
+    if (!token) {
+      return null;
+    }
+
+    const response = await apiFetch<{
+      status: "success" | "fail";
+      data?: {
+        user?: User;
+      };
+      user?: User;
+    }>("/v1/users/me");
+
+    if (response.status !== "success") {
+      return null;
+    }
+
+    return response.data?.user ?? response.user ?? null;
+  } catch (error) {
+    return null;
+  }
+}
+
+export async function updateProfile(
+  input: UpdateProfileInput | FormData,
+): Promise<User> {
+  const isFormData = input instanceof FormData;
+
+  const response = await apiFetch<UserResponse>("/v1/users/update-me", {
+    method: "PATCH",
+    body: isFormData ? input : JSON.stringify(input),
+    headers: isFormData
+      ? undefined
+      : {
+          "Content-Type": "application/json",
+        },
+  });
+
+  if (response.status !== "success") {
+    throw new Error("Profile update failed");
+  }
+
+  const user = response.data?.user ?? null;
+
+  if (!user) {
+    throw new Error("Updated user not found in response");
+  }
+
+  return user;
+}
+
+export async function updatePassword(
+  input: UpdatePasswordInput,
+): Promise<User> {
+  const response = await apiFetch<UserResponse>(
+    "/v1/users/update-my-password",
+    {
+      method: "PATCH",
+      body: JSON.stringify(input),
+    },
+  );
+
+  if (response.status !== "success") {
+    throw new Error("Password update failed");
+  }
+
+  const user = response.data?.user ?? null;
+
+  if (!user) {
+    throw new Error("Updated user not found in response");
+  }
+
+  return user;
+}
+
+export async function forgotPassword(
+  input: ForgotPasswordInput,
+): Promise<string> {
+  const response = await apiFetch<ForgotPasswordResponse>(
+    "/v1/users/forgot-my-password",
+    {
+      method: "POST",
+      auth: false,
+      body: JSON.stringify(input),
+    },
+  );
+
+  if (response.status !== "success") {
+    throw new Error("Failed to send password reset email");
+  }
+
+  return response.message;
+}
+
+export async function loginWithGoogle(input: GoogleLoginInput): Promise<User> {
+  const response = await apiFetch<AuthResponse>("/v2/mobile-auth/google", {
+    method: "POST",
+    auth: false,
+    body: JSON.stringify(input),
+  });
+
+  const { user, accessToken, refreshToken } = extractAuthData(response);
+
+  await saveTokens({
+    accessToken,
+    refreshToken,
+  });
+
+  return user;
+}

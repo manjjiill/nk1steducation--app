@@ -1,0 +1,74 @@
+export interface User {
+  _id: string;
+  email: string;
+  phone?: string;
+  name: string;
+  role: string;
+  photo?: string;
+  isActive: boolean;
+  purchasedBatches?: string[];
+  createdAt: string;
+  updatedAt: string;
+}
+
+export type LoginInput = {
+  email: string;
+  password: string;
+};
+
+export type RegisterInput = {
+  name: string;
+  email: string;
+  phone: string;
+  password: string;
+  passwordConfirmation: string;
+};
+
+export type ResetPasswordInput = {
+  password: string;
+  passwordConfirmation: string;
+  resetPasswordToken?: string;
+  currentPassword?: string;
+};
+
+export type AuthResponse = {
+  status: "success" | "fail";
+  data?: {
+    user: User;
+    accessToken: string;
+    refreshToken: string;
+  };
+};
+
+export type UpdateProfileInput = {
+  name?: string;
+  phone?: string;
+};
+
+export type UpdateProfileFormDataInput = FormData;
+
+export type UpdatePasswordInput = {
+  currentPassword: string;
+  password: string;
+  passwordConfirmation: string;
+};
+
+export type UserResponse = {
+  status: "success" | "fail";
+  data?: {
+    user?: User;
+  };
+};
+
+export type ForgotPasswordInput = {
+  email: string;
+};
+
+export type ForgotPasswordResponse = {
+  status: "success" | "fail";
+  message: string;
+};
+
+export type GoogleLoginInput = {
+  idToken: string;
+};

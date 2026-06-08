@@ -1,0 +1,41 @@
+export const fonts = {
+  editorialThin: require("../assets/fonts/editorial-new/EditorialNew-Thin.ttf"),
+  editorialUltraLight: require("../assets/fonts/editorial-new/EditorialNew-Ultralight.ttf"),
+  editorialLight: require("../assets/fonts/editorial-new/EditorialNew-Light.ttf"),
+  editorialRegular: require("../assets/fonts/editorial-new/EditorialNew-Regular.ttf"),
+  editorialMedium: require("../assets/fonts/editorial-new/EditorialNew-Medium.ttf"),
+  editorialBold: require("../assets/fonts/editorial-new/EditorialNew-Bold.ttf"),
+  editorialUltraBold: require("../assets/fonts/editorial-new/EditorialNew-Ultrabold.ttf"),
+  editorialHeavy: require("../assets/fonts/editorial-new/EditorialNew-Heavy.ttf"),
+
+  saansRegular: require("../assets/fonts/saans/SaansTRIAL-Regular.ttf"),
+  saansMedium: require("../assets/fonts/saans/SaansTRIAL-Medium.ttf"),
+  saansSemiBold: require("../assets/fonts/saans/SaansTRIAL-SemiBold.ttf"),
+  saansBold: require("../assets/fonts/saans/SaansTRIAL-Bold.ttf"),
+  saansHeavy: require("../assets/fonts/saans/SaansTRIAL-Heavy.ttf"),
+  saansItalic: require("../assets/fonts/saans/SaansTRIAL-RegularItalic.ttf"),
+  saansMediumItalic: require("../assets/fonts/saans/SaansTRIAL-MediumItalic.ttf"),
+  saansSemiBoldItalic: require("../assets/fonts/saans/SaansTRIAL-SemiBoldItalic.ttf"),
+  saansBoldItalic: require("../assets/fonts/saans/SaansTRIAL-BoldItalic.ttf"),
+};
+
+export const fontFamily = {
+  editorialThin: "Editorial-Thin",
+  editorialUltraLight: "Editorial-UltraLight",
+  editorialLight: "Editorial-Light",
+  editorialRegular: "Editorial-Regular",
+  editorialMedium: "Editorial-Medium",
+  editorialBold: "Editorial-Bold",
+  editorialUltraBold: "Editorial-UltraBold",
+  editorialHeavy: "Editorial-Heavy",
+
+  saansRegular: "Saans-Regular",
+  saansMedium: "Saans-Medium",
+  saansSemiBold: "Saans-SemiBold",
+  saansBold: "Saans-Bold",
+  saansHeavy: "Saans-Heavy",
+  saansItalic: "Saans-Italic",
+  saansMediumItalic: "Saans-MediumItalic",
+  saansSemiBoldItalic: "Saans-SemiBoldItalic",
+  saansBoldItalic: "Saans-BoldItalic",
+};
