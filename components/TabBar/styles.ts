@@ -14,7 +14,7 @@ export const tabBarStyles = StyleSheet.create({
     height: TAB_BAR_HEIGHT,
     borderRadius: 100,
     overflow: "hidden",
-    backgroundColor: "rgba(255,255,255,0.1)",
+    backgroundColor: "rgb(0, 0, 0, .5)",
     gap: 5,
     padding: 4,
   },

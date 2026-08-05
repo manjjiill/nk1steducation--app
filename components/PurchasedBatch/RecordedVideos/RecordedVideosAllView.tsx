@@ -27,7 +27,6 @@ const RecordedVideosAllView: React.FC<Props> = ({
     const videoId = getYoutubeVideoId(video.videoUrl);
 
     if (!videoId) {
-      console.log("Invalid video URL:", video.videoUrl);
       return;
     }
 

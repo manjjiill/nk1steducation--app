@@ -1,6 +1,7 @@
 import React from "react";
-import { View, StyleSheet, Image, ScrollView } from "react-native";
+import { View, StyleSheet, Image } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { PullToRefresh } from "@/components/ui/PullToRefresh";
 import Header from "../../components/Home/Header";
 import Slider from "../../components/Home/Slider";
 import Testimonials from "../../components/Home/Testimonials";
@@ -17,9 +18,16 @@ export default function HomeScreen() {
 
   const heroHeight = BASE_GRADIENT_HEIGHT + insets.top;
 
+  const handleRefresh = async () => {
+    // add API refetch calls here if needed
+  };
+
   return (
     <View style={styles.root}>
-      <ScrollView showsVerticalScrollIndicator={false}>
+      <PullToRefresh
+        onRefresh={handleRefresh}
+        contentContainerClassName="flex-grow"
+      >
         <View style={[styles.hero, { height: heroHeight }]}>
           <Image
             source={require("../../assets/images/gradient.jpg")}
@@ -32,23 +40,20 @@ export default function HomeScreen() {
           </View>
         </View>
 
-        <View
-          style={styles.content}
-          className="gap-y-[2.5rem] mb-[6rem] pb-[7.5rem]"
-        >
+        <View style={styles.content} className="gap-y-[3.5rem] mb-[5rem]">
           <Slider />
           <CategorySlider />
-          <Testimonials />
+          <Stats />
         </View>
 
         <View className="pb-[5rem]">
           <CTACard />
-          <Stats />
+          <Testimonials />
         </View>
 
         <YouTubeChannelSlider />
         <Footer />
-      </ScrollView>
+      </PullToRefresh>
     </View>
   );
 }

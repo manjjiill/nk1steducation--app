@@ -24,8 +24,6 @@ const Notice = () => {
   const { slug } = useLocalSearchParams();
   const batchSlug = Array.isArray(slug) ? slug[0] : slug;
 
-  console.log(batchSlug, "hii");
-
   const { data, isLoading, isFetching, refetch } = useBatchNotices(batchSlug, {
     page,
     limit: LIMIT,
@@ -83,7 +81,7 @@ const Notice = () => {
   return (
     <View className="flex-1 bg-white">
       <FlatList
-        data={notices}
+        data={null}
         keyExtractor={(item) => item._id}
         showsVerticalScrollIndicator={false}
         contentContainerStyle={{
@@ -117,16 +115,22 @@ const Notice = () => {
                 icon={require("../../../assets/icons/3d/notice.webp")}
                 title="No notice found"
                 description="Please check back after some time to get notified about batch updates!"
+                backButton
+                backHref={{
+                  pathname: "/batches/details/[slug]",
+                  params: {
+                    slug: batchSlug,
+                  },
+                }}
               />
             </View>
           ) : null
         }
         ListFooterComponent={
-          notices.length > 0 ? (
+          notices.length > 0 && (hasMore || (isFetching && page > 1)) ? (
             <InfiniteScrollLoader
               loading={isFetching && page > 1}
               hasMore={hasMore}
-              endText="You have seen all notices."
             />
           ) : null
         }

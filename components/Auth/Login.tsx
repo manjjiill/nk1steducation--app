@@ -12,7 +12,10 @@ import { router } from "expo-router";
 import { Pressable } from "react-native";
 import { useAuth } from "../../lib/api/auth/auth.hook";
 import { showErrorToast } from "../../utils/showErrorToast";
-import { GoogleSignin, statusCodes } from "@react-native-google-signin/google-signin";
+import {
+  GoogleSignin,
+  statusCodes,
+} from "@react-native-google-signin/google-signin";
 
 const loginSchema = z.object({
   email: z.string().email("Enter a valid email"),
@@ -35,6 +38,7 @@ export default function Login() {
 
   const onSubmit = async (data: LoginForm) => {
     try {
+
       await login({
         email: data.email.trim().toLowerCase(),
         password: data.password,
@@ -48,7 +52,6 @@ export default function Login() {
 
       router.replace("/(tabs)/profile");
     } catch (error) {
-      console.log("LOGIN ERROR:", error);
       showErrorToast(error, "Login failed");
     }
   };

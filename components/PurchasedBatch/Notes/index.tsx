@@ -1,10 +1,10 @@
-import React, { useMemo, useState } from "react";
+import React, { useCallback, useMemo, useState } from "react";
 import NoResults from "../../ui/NoResults";
 import NotesAllView from "./NotesAllView";
 import NotesAccordion, { NotesSubjectSection } from "./NotesAccordion";
 import { ActivityIndicator, ScrollView, View } from "react-native";
 import { PageBanner } from "../../ui/PageBanner";
-import { useLocalSearchParams } from "expo-router";
+import { useFocusEffect, useLocalSearchParams } from "expo-router";
 import { useBatchContent } from "../../../lib/api/batch/batch.hook";
 
 const Notes = () => {
@@ -17,6 +17,17 @@ const Notes = () => {
 
   const [selectedSubject, setSelectedSubject] =
     useState<NotesSubjectSection | null>(null);
+
+  const [openAccordionId, setOpenAccordionId] = useState<string | null>(null);
+
+  useFocusEffect(
+    useCallback(() => {
+      return () => {
+        setOpenAccordionId(null);
+        setSelectedSubject(null);
+      };
+    }, []),
+  );
 
   const notesData: NotesSubjectSection[] = useMemo(() => {
     return (
@@ -65,6 +76,12 @@ const Notes = () => {
               <NotesAccordion
                 key={item.id}
                 item={item}
+                isOpen={openAccordionId === item.id}
+                onToggle={() =>
+                  setOpenAccordionId((current) =>
+                    current === item.id ? null : item.id,
+                  )
+                }
                 onOpenSheet={setSelectedSubject}
               />
             ))}
@@ -75,6 +92,13 @@ const Notes = () => {
               icon={require("../../../assets/icons/3d/notes.webp")}
               title="No results found"
               description="This batch doesn't have any notes."
+              backButton
+              backHref={{
+                pathname: "/batches/details/[slug]",
+                params: {
+                  slug: batchSlug,
+                },
+              }}
             />
           </View>
         )}

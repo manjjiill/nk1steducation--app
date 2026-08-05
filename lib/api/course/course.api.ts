@@ -36,7 +36,7 @@ export async function getCourseBySlug(
       `/v1/courses/${slug}?view=public`,
       {
         method: "GET",
-        auth: false,
+        optionalAuth: true,
       },
     );
 

@@ -31,7 +31,6 @@ export async function getPublicBatch(
 ): Promise<Batch | null> {
   try {
     if (!batchIdOrSlug) {
-      console.log("Missing batchIdOrSlug");
       return null;
     }
 
@@ -69,7 +68,6 @@ export async function getMyPurchasedBatches(): Promise<Batch[]> {
 
     return response.data?.batches ?? [];
   } catch (error) {
-    console.log("GET MY PURCHASED BATCHES ERROR:", error);
     return [];
   }
 }
@@ -99,7 +97,6 @@ export async function getBatchContent(
 
     return response.data ?? null;
   } catch (error) {
-    console.log("GET BATCH CONTENT ERROR:", error);
     return null;
   }
 }

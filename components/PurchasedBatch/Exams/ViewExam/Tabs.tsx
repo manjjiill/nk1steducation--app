@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useState } from "react";
-import { ActivityIndicator, View } from "react-native";
+import { ActivityIndicator, Text, View } from "react-native";
 import TabItems from "../../../ui/TabItems";
 import ExamTab from "./Exam";
 import Report from "./Report";

@@ -22,29 +22,29 @@ export type YouTubeChannel = {
 
 const channels: YouTubeChannel[] = [
   {
-    name: "Fireship",
-    url: "https://youtube.com/@Fireship",
-    subscribers: "3M+",
+    name: "NK-1st Education (After SEE)",
+    url: "https://www.youtube.com/@nk-1steducation973",
+    subscribers: "58K+",
   },
   {
-    name: "Theo",
-    url: "https://youtube.com/@t3dotgg",
-    subscribers: "900K+",
+    name: "NK-1st Foundation (SEE 2083)",
+    url: "https://www.youtube.com/@NK-1stFoundation",
+    subscribers: "51K+",
   },
   {
-    name: "Traversy Media",
-    url: "https://youtube.com/@TraversyMedia",
-    subscribers: "2M+",
+    name: "NK-1st Army (Class 8)",
+    url: "https://www.youtube.com/@nkquestionsingh",
+    subscribers: "3K+",
   },
   {
-    name: "Web Dev Simplified",
-    url: "https://youtube.com/@WebDevSimplified",
-    subscribers: "1M+",
+    name: "NK-1st EPC Class 11 & 12",
+    url: "https://www.youtube.com/@narendrasingh-si6fp",
+    subscribers: "3K+",
   },
   {
-    name: "Kevin Powell",
-    url: "https://youtube.com/@KevinPowell",
-    subscribers: "900K+",
+    name: "NK-1st EduTech",
+    url: "https://www.youtube.com/@NK1stEduTechApp",
+    subscribers: "1K+",
   },
 ];
 
@@ -67,13 +67,11 @@ function useAutoScroll(
   const frameRef = useRef<number | null>(null);
   const lastFrameTime = useRef(0);
   const isPaused = useRef(false);
-  const isRepositioning = useRef(false);
 
   const totalOneSet = channels.length * ITEM_SIZE;
 
   const stop = useCallback(() => {
     isPaused.current = true;
-
     if (frameRef.current) {
       cancelAnimationFrame(frameRef.current);
       frameRef.current = null;
@@ -93,6 +91,11 @@ function useAutoScroll(
 
       offsetX.current += AUTO_SCROLL_SPEED * (delta / 16.67);
 
+      // FIX: Handle the infinite loop reset synchronously here
+      if (offsetX.current >= totalOneSet * 2) {
+        offsetX.current -= totalOneSet;
+      }
+
       listRef.current?.scrollToOffset({
         offset: offsetX.current,
         animated: false,
@@ -100,52 +103,27 @@ function useAutoScroll(
 
       frameRef.current = requestAnimationFrame(animate);
     },
-    [listRef],
+    [listRef, totalOneSet],
   );
 
   const start = useCallback(() => {
     if (frameRef.current) return;
-
     isPaused.current = false;
     lastFrameTime.current = 0;
-
     frameRef.current = requestAnimationFrame(animate);
   }, [animate]);
 
-  const onScroll = useCallback(
-    (e: NativeSyntheticEvent<NativeScrollEvent>) => {
+  const onScroll = useCallback((e: NativeSyntheticEvent<NativeScrollEvent>) => {
+    // FIX: Only sync the offset when the user is actively dragging (paused)
+    // Otherwise, this fights with the animate loop and causes jitter.
+    if (isPaused.current) {
       offsetX.current = e.nativeEvent.contentOffset.x;
-
-      if (isRepositioning.current) return;
-
-      const maxOffset = totalOneSet * 2;
-
-      if (offsetX.current >= maxOffset) {
-        isRepositioning.current = true;
-
-        const newOffset = offsetX.current - totalOneSet;
-
-        offsetX.current = newOffset;
-
-        requestAnimationFrame(() => {
-          listRef.current?.scrollToOffset({
-            offset: newOffset,
-            animated: false,
-          });
-
-          isRepositioning.current = false;
-        });
-      }
-    },
-    [listRef, totalOneSet],
-  );
+    }
+  }, []);
 
   useEffect(() => {
     start();
-
-    return () => {
-      stop();
-    };
+    return () => stop();
   }, [start, stop]);
 
   return {
@@ -183,14 +161,14 @@ export function YouTubeChannelSlider() {
         data={infiniteData}
         horizontal
         showsHorizontalScrollIndicator={false}
-        initialScrollIndex={channels.length}
         keyExtractor={(_, index) => index.toString()}
         scrollEventThrottle={16}
         onScroll={onScroll}
         onTouchStart={pauseScroll}
         onTouchEnd={resumeScroll}
         onMomentumScrollEnd={resumeScroll}
-        removeClippedSubviews
+        removeClippedSubviews={false}
+        windowSize={5}
         contentContainerStyle={{
           paddingHorizontal: SIDE_PADDING,
           paddingVertical: 12,

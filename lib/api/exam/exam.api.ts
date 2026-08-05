@@ -55,8 +55,6 @@ export async function getPublicBatchExams(
       dataCount: response.dataCount ?? 0,
     };
   } catch (error) {
-    console.log("GET PUBLIC BATCH EXAMS ERROR:", error);
-
     return {
       examsGroup: [],
       dataCount: 0,

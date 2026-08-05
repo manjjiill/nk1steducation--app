@@ -46,12 +46,12 @@ export default function Help() {
       icon: "call-outline",
       custom: (
         <View className="gap-1 mt-2">
-          <P onPress={() => Linking.openURL("tel:9800000000")}>
+          <P onPress={() => Linking.openURL("tel:+977 9746597894")}>
             Call us at:{" "}
-            <P className="!text-light-primary !font-saansBold">9800000000</P>
+            <P className="!text-light-primary !font-saansBold">+977 9746597894</P>
           </P>
 
-          <P onPress={() => Linking.openURL("https://wa.me/9779800000000")}>
+          <P onPress={() => Linking.openURL("https://wa.me/9779746597894")}>
             Chat with us on:{" "}
             <P className="!text-green-600 !font-saansBold">WhatsApp</P>
           </P>

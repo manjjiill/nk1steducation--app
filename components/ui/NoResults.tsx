@@ -1,5 +1,5 @@
 import { Ionicons } from "@expo/vector-icons";
-import { useRouter } from "expo-router";
+import { Href, useRouter } from "expo-router";
 import React from "react";
 import {
   View,
@@ -14,6 +14,7 @@ type NoResultsProps = {
   title: string;
   description?: string;
   backButton?: boolean;
+  backHref?: Href;
 };
 
 const NoResults: React.FC<NoResultsProps> = ({
@@ -21,6 +22,7 @@ const NoResults: React.FC<NoResultsProps> = ({
   title,
   description,
   backButton = false,
+  backHref,
 }) => {
   const router = useRouter();
 
@@ -45,7 +47,13 @@ const NoResults: React.FC<NoResultsProps> = ({
       {backButton ? (
         <View className="mt-[2.5rem] flex flex-row items-center justify-center">
           <Pressable
-            onPress={() => router.back()}
+            onPress={() => {
+              if (backHref) {
+                router.replace(backHref);
+              } else if (router.canGoBack()) {
+                router.back();
+              }
+            }}
             className="w-auto h-11 px-5 rounded-full bg-light-primary flex flex-row gap-2.5 items-center justify-center"
           >
             <Ionicons name="arrow-back-outline" size={17} color="#fff" />

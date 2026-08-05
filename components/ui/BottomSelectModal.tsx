@@ -2,6 +2,7 @@ import React from "react";
 import { Modal, Pressable, View } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 import { P } from "./Typography";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 export type BottomSelectOption<T extends string = string> = {
   label: string;
@@ -25,6 +26,8 @@ export function BottomSelectModal<T extends string = string>({
   onChange,
   onClose,
 }: BottomSelectModalProps<T>) {
+  const insets = useSafeAreaInsets();
+
   return (
     <Modal
       visible={visible}
@@ -33,7 +36,12 @@ export function BottomSelectModal<T extends string = string>({
       onRequestClose={onClose}
     >
       <Pressable onPress={onClose} className="flex-1 bg-black/40 justify-end">
-        <Pressable className="bg-white rounded-t-3xl p-5">
+        <Pressable
+          className="bg-white rounded-t-3xl px-5 pt-5"
+          style={{
+            paddingBottom: Math.max(insets.bottom, 20),
+          }}
+        >
           <P className="text-lg font-saansMedium mb-4">{title}</P>
 
           {options.map((option) => {

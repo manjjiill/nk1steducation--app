@@ -7,19 +7,19 @@ import { Button } from "../../ui/Button";
 
 const STATS = [
   {
-    number: "10K+",
+    number: "100K+",
     name: "Students",
     color: "#F4E8FF",
     icon: require("../../../assets/images/stats/happy-student.webp"),
   },
   {
-    number: "50+",
+    number: "5+",
     name: "Courses",
     color: "#E8F7FF",
     icon: require("../../../assets/images/stats/mock-test.webp"),
   },
   {
-    number: "100+",
+    number: "10+",
     name: "Teachers",
     color: "#FFF4E2",
     icon: require("../../../assets/images/stats/video-lecture.webp"),
@@ -43,7 +43,7 @@ export default function Stats() {
         </H2>
 
         <P className="mt-3 text-center text-black/70">
-          Nk 1st Education aims to transform not just through words, but provide
+          Nk Education aims to transform not just through words, but provide
           results with numbers!
         </P>
       </View>

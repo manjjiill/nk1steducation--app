@@ -21,11 +21,10 @@ import { showErrorToast } from "../../../utils/showErrorToast";
 
 type Props = {
   note: Note;
-  onSaveOffline?: (note: Note) => void;
   onView?: (note: Note, pdfUrl: string) => void;
 };
 
-const NoteCard: React.FC<Props> = ({ note, onSaveOffline, onView }) => {
+const NoteCard: React.FC<Props> = ({ note, onView }) => {
   const [isDownloadingPdf, setIsDownloadingPdf] = useState(false);
   const [isFetchingView, setIsFetchingView] = useState(false);
 
@@ -42,7 +41,6 @@ const NoteCard: React.FC<Props> = ({ note, onSaveOffline, onView }) => {
   const notePdfUrlMutation = useNotePdfUrl();
   const trackNoteViewMutation = useTrackNoteView();
 
-  // 1. SPLIT THE LOADING STATES
   const isOfflineLoading =
     isLoadingOfflineNoteStatus ||
     isGettingDownloadData ||
@@ -66,6 +64,7 @@ const NoteCard: React.FC<Props> = ({ note, onSaveOffline, onView }) => {
       }
 
       const downloadableNote = await getDownloadData(note._id);
+
       if (!downloadableNote?.pdfUrl) throw new Error("PDF URL not found");
 
       await saveEncryptedOfflineNote(downloadableNote);
@@ -83,8 +82,6 @@ const NoteCard: React.FC<Props> = ({ note, onSaveOffline, onView }) => {
       setIsFetchingView(true);
 
       const pdfUrl = await notePdfUrlMutation.mutateAsync({ noteId: note._id });
-
-      console.log(pdfUrl, "hii");
 
       if (!hasTrackedViewRef.current) {
         hasTrackedViewRef.current = true;

@@ -1,10 +1,8 @@
-import React, { useCallback, useMemo, useState } from "react";
-import { Alert, Image, Pressable, View } from "react-native";
+import React, { useCallback } from "react";
+import Toast from "react-native-toast-message";
+import { Alert, Pressable, View } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 import TabItems from "@/components/ui/TabItems";
-import BottomSelectModal, {
-  BottomSelectOption,
-} from "@/components/ui/BottomSelectModal";
 import {
   DiscussionPost,
   DiscussionPostCard,
@@ -12,7 +10,6 @@ import {
 import { P } from "@/components/ui/Typography";
 import SadImage from "@/assets/images/sad.svg";
 import { useRouter } from "expo-router";
-import Toast from "react-native-toast-message";
 import {
   useDeleteDiscussionPost,
   useToggleDiscussionPostUpvote,
@@ -152,8 +149,6 @@ export default function DiscussionTabs({
                   text1: "Discussion deleted successfully.",
                 });
               } catch (error) {
-                console.log("DELETE DISCUSSION ERROR:", error);
-
                 Toast.show({
                   type: "error",
                   text1: "Failed to delete discussion.",
@@ -188,8 +183,6 @@ export default function DiscussionTabs({
           });
         }
       } catch (error) {
-        console.log("TOGGLE DISCUSSION POST UPVOTE ERROR:", error);
-
         Toast.show({
           type: "error",
           text1: "Failed to update upvote.",

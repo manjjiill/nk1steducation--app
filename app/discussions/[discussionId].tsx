@@ -172,7 +172,6 @@ export default function DiscussionDetails() {
 
       refetchPost();
     } catch (error) {
-      console.log("TOGGLE POST UPVOTE ERROR:", error);
 
       Toast.show({
         type: "error",
@@ -224,7 +223,6 @@ export default function DiscussionDetails() {
       refetchReplies();
       refetchPost();
     } catch (error) {
-      console.log("CREATE DISCUSSION REPLY ERROR:", error);
 
       Toast.show({
         type: "error",
@@ -258,7 +256,6 @@ export default function DiscussionDetails() {
 
       refetchReplies();
     } catch (error) {
-      console.log("TOGGLE REPLY UPVOTE ERROR:", error);
 
       Toast.show({
         type: "error",
@@ -303,7 +300,6 @@ export default function DiscussionDetails() {
       refetchReplies();
       refetchPost();
     } catch (error) {
-      console.log("DELETE REPLY ERROR:", error);
 
       Toast.show({
         type: "error",
@@ -353,7 +349,6 @@ export default function DiscussionDetails() {
 
       refetchReplies();
     } catch (error) {
-      console.log("UPDATE REPLY ERROR:", error);
 
       Toast.show({
         type: "error",

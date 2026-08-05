@@ -76,7 +76,6 @@ export async function getDiscussionPosts(
       dataCount: response.total ?? 0,
     };
   } catch (error) {
-    console.log("GET DISCUSSION POSTS ERROR:", error);
 
     return {
       posts: [],
@@ -110,7 +109,6 @@ export async function getDiscussionPostDetails(
 
     return response.data ?? null;
   } catch (error) {
-    console.log("GET DISCUSSION POST DETAILS ERROR:", error);
 
     return null;
   }
@@ -174,7 +172,6 @@ export async function createDiscussionPost(
 
     return response.data ?? null;
   } catch (error) {
-    console.log("CREATE DISCUSSION POST ERROR:", error);
 
     return null;
   }
@@ -209,7 +206,6 @@ export async function updateDiscussionPost(
 
     return response.data ?? null;
   } catch (error) {
-    console.log("UPDATE DISCUSSION POST ERROR:", error);
 
     return null;
   }
@@ -237,7 +233,6 @@ export async function deleteDiscussionPost(
 
     return response.status === "success";
   } catch (error) {
-    console.log("DELETE DISCUSSION POST ERROR:", error);
 
     return false;
   }
@@ -264,7 +259,6 @@ export async function toggleDiscussionPostUpvote(
 
     return response.status === "success";
   } catch (error) {
-    console.log("TOGGLE DISCUSSION POST UPVOTE ERROR:", error);
 
     return false;
   }
@@ -314,7 +308,6 @@ export async function getDiscussionReplies(
       dataCount: response.total ?? 0,
     };
   } catch (error) {
-    console.log("GET DISCUSSION REPLIES ERROR:", error);
 
     return {
       replies: [],
@@ -350,7 +343,6 @@ export async function createDiscussionReply(
 
     return response.data ?? null;
   } catch (error) {
-    console.log("CREATE DISCUSSION REPLY ERROR:", error);
 
     return null;
   }
@@ -383,8 +375,6 @@ export async function updateDiscussionReply(
 
     return response.data ?? null;
   } catch (error) {
-    console.log("UPDATE DISCUSSION REPLY ERROR:", error);
-
     return null;
   }
 }
@@ -411,8 +401,6 @@ export async function deleteDiscussionReply(
 
     return response.status === "success";
   } catch (error) {
-    console.log("DELETE DISCUSSION REPLY ERROR:", error);
-
     return false;
   }
 }
@@ -438,8 +426,6 @@ export async function toggleDiscussionReplyUpvote(
 
     return response.status === "success";
   } catch (error) {
-    console.log("TOGGLE DISCUSSION REPLY UPVOTE ERROR:", error);
-
     return false;
   }
 }
@@ -467,8 +453,6 @@ export async function getMyDiscussionRestrictionStatus(
 
     return response.data ?? null;
   } catch (error) {
-    console.log("GET MY DISCUSSION RESTRICTION STATUS ERROR:", error);
-
     return null;
   }
 }
@@ -496,8 +480,6 @@ export async function getDiscussionRestrictions(
 
     return response.data ?? [];
   } catch (error) {
-    console.log("GET DISCUSSION RESTRICTIONS ERROR:", error);
-
     return [];
   }
 }
@@ -528,8 +510,6 @@ export async function muteDiscussionUser(
 
     return response.data ?? null;
   } catch (error) {
-    console.log("MUTE DISCUSSION USER ERROR:", error);
-
     return null;
   }
 }
@@ -560,8 +540,6 @@ export async function blockDiscussionUser(
 
     return response.data ?? null;
   } catch (error) {
-    console.log("BLOCK DISCUSSION USER ERROR:", error);
-
     return null;
   }
 }
@@ -587,8 +565,6 @@ export async function removeDiscussionRestriction(
 
     return response.status === "success";
   } catch (error) {
-    console.log("REMOVE DISCUSSION RESTRICTION ERROR:", error);
-
     return false;
   }
 }

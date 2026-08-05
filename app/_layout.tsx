@@ -68,16 +68,14 @@ export default function RootLayout() {
     <QueryClientProvider client={queryClient}>
       <SafeAreaProvider>
         <GestureHandlerRootView style={{ flex: 1 }}>
-          <ZoomProvider>
-            <Stack
-              screenOptions={{
-                headerShown: false,
-                contentStyle: {
-                  backgroundColor: "#fff",
-                },
-              }}
-            />
-          </ZoomProvider>
+          <Stack
+            screenOptions={{
+              headerShown: false,
+              contentStyle: {
+                backgroundColor: "#fff",
+              },
+            }}
+          />
 
           <SafeToast />
         </GestureHandlerRootView>

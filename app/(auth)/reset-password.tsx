@@ -30,7 +30,6 @@ export default function ResetPassword() {
   });
 
   const onSubmit = (data: ResetPasswordForm) => {
-    console.log(data);
     router.replace("/auth");
   };
 

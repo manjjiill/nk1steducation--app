@@ -15,9 +15,16 @@ export type NotesSubjectSection = {
 type Props = {
   item: NotesSubjectSection;
   onOpenSheet: (item: NotesSubjectSection) => void;
+  isOpen: boolean;
+  onToggle: () => void;
 };
 
-const NotesAccordion: React.FC<Props> = ({ item, onOpenSheet }) => {
+const NotesAccordion: React.FC<Props> = ({
+  item,
+  isOpen,
+  onToggle,
+  onOpenSheet,
+}) => {
   const router = useRouter();
 
   const visibleNotes = item.notes.slice(0, 3);
@@ -35,6 +42,8 @@ const NotesAccordion: React.FC<Props> = ({ item, onOpenSheet }) => {
 
   return (
     <Accordion
+      isOpen={isOpen}
+      onToggle={onToggle}
       header={
         <View>
           <Text className="text-2xl font-editorialRegular tracking-tight text-light-primary">

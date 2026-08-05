@@ -1,3 +1,6 @@
+import { Linking } from "react-native";
+import Toast from "react-native-toast-message";
+
 const COLORS = ["#7c3aed", "#ec4899", "#22c55e", "#f59e0b", "#3b82f6"];
 
 export const getFolderColor = (index: number) => COLORS[index % COLORS.length];
@@ -124,4 +127,44 @@ export function formatTimeAgo(date: string) {
   const diffInYears = Math.floor(diffInMonths / 12);
 
   return `${diffInYears} ${diffInYears === 1 ? "year" : "years"} ago`;
+}
+
+export function hasMeaningfulHtml(html?: string) {
+  if (!html) return false;
+
+  const text = html
+    .replace(/<[^>]*>/g, "") // remove tags
+    .replace(/&nbsp;/g, " ")
+    .trim();
+
+  return text.length > 0;
+}
+
+export async function openSafeLink(url?: string) {
+  if (!url) {
+    Toast.show({
+      type: "error",
+      text1: "Link not available",
+    });
+    return;
+  }
+
+  try {
+    const canOpen = await Linking.canOpenURL(url);
+
+    if (!canOpen) {
+      Toast.show({
+        type: "error",
+        text1: "Unable to open link",
+      });
+      return;
+    }
+
+    await Linking.openURL(url);
+  } catch (e) {
+    Toast.show({
+      type: "error",
+      text1: "Something went wrong",
+    });
+  }
 }

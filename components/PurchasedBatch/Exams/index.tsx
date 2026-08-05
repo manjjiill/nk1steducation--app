@@ -82,6 +82,13 @@ const Exams = () => {
                 icon={require("../../../assets/icons/3d/exam.webp")}
                 title="Could not load exams"
                 description="Something went wrong while loading exams."
+                backButton
+                backHref={{
+                  pathname: "/batches/details/[slug]",
+                  params: {
+                    slug: batchSlug,
+                  },
+                }}
               />
             </View>
           ) : (
@@ -90,6 +97,13 @@ const Exams = () => {
                 icon={require("../../../assets/icons/3d/exam.webp")}
                 title="No exams found"
                 description="This batch doesn't have any exams yet."
+                backButton
+                backHref={{
+                  pathname: "/batches/details/[slug]",
+                  params: {
+                    slug: batchSlug,
+                  },
+                }}
               />
             </View>
           )

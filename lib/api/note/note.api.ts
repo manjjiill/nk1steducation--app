@@ -36,7 +36,6 @@ export async function getNotePdfUrl(noteId: string): Promise<string> {
     },
   );
 
-  console.log(response, 'hflsa')
 
   if (response.status !== "success" || !response.data) {
     throw new Error("Failed to fetch note PDF URL"); // <-- Fixed

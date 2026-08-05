@@ -31,9 +31,7 @@ const PdfViewer = () => {
   useEffect(() => {
     return () => {
       if (isOffline && noteId) {
-        deleteTempOfflinePdf(noteId).catch((error) => {
-          console.log("DELETE TEMP PDF ERROR:", error);
-        });
+        deleteTempOfflinePdf(noteId).catch(() => {});
       }
     };
   }, [isOffline, noteId]);
@@ -98,7 +96,6 @@ const PdfViewer = () => {
             setCurrentPage(page);
           }}
           onError={(error) => {
-            console.log("PDF VIEW ERROR:", error);
             setHasError(true);
           }}
           renderActivityIndicator={() => (

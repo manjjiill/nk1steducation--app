@@ -60,12 +60,7 @@ const NotesAllView: React.FC<Props> = ({
         showsVerticalScrollIndicator={false}
       >
         {items.map((note) => (
-          <NoteCard
-            key={note._id}
-            note={note}
-            onSaveOffline={(note) => console.log("save offline", note)}
-            onView={openPdf}
-          />
+          <NoteCard key={note._id} note={note} onView={openPdf} />
         ))}
       </ScrollView>
     </BottomSheet>

@@ -7,6 +7,7 @@ import {
   Pressable,
   ActivityIndicator,
   useWindowDimensions,
+  Text,
 } from "react-native";
 import { ScrollView } from "react-native-gesture-handler";
 import { useState } from "react";
@@ -20,18 +21,23 @@ import { RichText } from "../../../components/ui/RichText";
 
 export default function CourseDetails() {
   const { width } = useWindowDimensions();
-  const [tab, setTab] = useState<"subjects" | "batches">("subjects");
+  const [tab, setTab] = useState<"subjects" | "batches">("batches");
 
   const { slug } = useLocalSearchParams<{ slug: string }>();
 
   const { course, isLoadingCourse } = useCourseDetail(slug);
 
+  console.log(course, "hii");
+
   const isSubjects = tab === "subjects";
 
   if (isLoadingCourse) {
     return (
-      <View className="flex-1 bg-white items-center justify-center">
-        <ActivityIndicator size="large" />
+      <View className="flex-1 items-center justify-center bg-white">
+        <ActivityIndicator />
+        <Text className="mt-3 font-saansMedium text-gray-500">
+          Loading courses...
+        </Text>
       </View>
     );
   }
@@ -140,7 +146,7 @@ export default function CourseDetails() {
           )}
         </View>
 
-        <View className="px-5 mt-[2.5rem] pb-[6.5rem]">
+        <View className="px-5 mt-[2.5rem] pb-[8rem]">
           <ContentCard title="Course Overview">
             <RichText
               html={course.description || "<p>No description available.</p>"}

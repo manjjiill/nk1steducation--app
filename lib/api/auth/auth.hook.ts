@@ -32,12 +32,14 @@ export function useAuth(options?: UseAuthOptions) {
     data: user,
     isLoading: isLoadingUser,
     isFetching: isFetchingUser,
+    refetch: refetchUser,
   } = useQuery<User | null>({
     queryKey: ["currentUser"],
     queryFn: getCurrentUser,
     enabled: options?.enabled ?? true,
     retry: false,
     refetchOnWindowFocus: false,
+    networkMode: "offlineFirst",
   });
 
   const loginMutation = useMutation<User, Error, LoginInput>({
@@ -118,6 +120,7 @@ export function useAuth(options?: UseAuthOptions) {
     isAuthenticated: Boolean(user),
     isLoadingUser,
     isFetchingUser,
+    refetchUser,
 
     login: loginMutation.mutateAsync,
     isLoggingIn: loginMutation.isPending,

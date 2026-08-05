@@ -27,7 +27,7 @@ export default function Auth() {
 
           <P className="mt-1.5 mb-2.5 text-center">
             {isLogin
-              ? "Login to continue your fitness journey."
+              ? "Login to continue your learning journey."
               : "Sign up and start building your workout routine."}
           </P>
         </View>

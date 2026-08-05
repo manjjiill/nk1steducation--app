@@ -103,7 +103,6 @@ const DiscussionForm = () => {
 
       router.back();
     } catch (error) {
-      console.log("DISCUSSION FORM SUBMIT ERROR:", error);
 
       Toast.show({
         type: "error",

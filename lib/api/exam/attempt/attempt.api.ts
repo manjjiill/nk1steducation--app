@@ -66,7 +66,6 @@ export async function getMyExamAttempt(
     throw new Error("Failed to fetch your exam attempt");
   }
 
-  console.log(response, "hii");
 
   return response;
 }

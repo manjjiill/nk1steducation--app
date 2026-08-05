@@ -6,10 +6,14 @@ import { useRouter } from "expo-router";
 import { useAuth } from "../../../lib/api/auth/auth.hook";
 import Toast from "react-native-toast-message";
 import { getInitials } from "../../../utils";
+import { ConfirmationModal } from "../../ui/ConfirmationModal";
 
 export default function Header() {
   const router = useRouter();
   const [open, setOpen] = useState(false);
+
+  // FIX 1: Start with the modal hidden
+  const [logoutModalVisible, setLogoutModalVisible] = useState(false);
   const { user, logout, isLoggingOut } = useAuth();
 
   const firstName = user?.name?.trim()?.split(/\s+/)[0] || "there";
@@ -22,42 +26,45 @@ export default function Header() {
     { label: "Logout", path: null },
   ];
 
-  const handlePress = async (item: (typeof menuItems)[number]) => {
-    setOpen(false);
+  const handleLogout = async () => {
+    try {
+      await logout();
 
+      setLogoutModalVisible(false);
+
+      Toast.show({
+        type: "success",
+        text1: "Logged out",
+        text2: "You have been logged out successfully.",
+      });
+
+      router.replace("/(auth)/auth");
+    } catch (error) {
+      const message = error instanceof Error ? error.message : "Logout failed";
+
+      Toast.show({
+        type: "error",
+        text1: "Logout failed",
+        text2: message,
+      });
+    }
+  };
+
+  const handlePress = (item: (typeof menuItems)[number]) => {
     if (item.label === "Logout") {
-      try {
-        await logout();
-
-        Toast.show({
-          type: "success",
-          text1: "Logged out",
-          text2: "You have been logged out successfully.",
-        });
-
-        router.replace("/(auth)/auth");
-      } catch (error) {
-        const message =
-          error instanceof Error ? error.message : "Logout failed";
-
-        Toast.show({
-          type: "error",
-          text1: "Logout failed",
-          text2: message,
-        });
-      }
-
+      setOpen(false);
+      // FIX 2: Increased timeout to 600ms to ensure the first modal is fully destroyed
+      // before attempting to open the second one.
+      setTimeout(() => setLogoutModalVisible(true), 600);
       return;
     }
 
+    setOpen(false);
     router.push(item.path as any);
   };
 
   return (
-    <View
-      className="w-full flex flex-row items-center justify-between z-[9999] relative"
-      style={{ elevation: 9999 }}
-    >
+    <View className="w-full flex flex-row items-center justify-between relative">
       <View className="flex flex-row items-center gap-4">
         <Pressable
           onPress={() => router.push("/(tabs)/profile")}
@@ -131,6 +138,17 @@ export default function Header() {
           </View>
         </Pressable>
       </Modal>
+
+      <ConfirmationModal
+        visible={logoutModalVisible}
+        title="Logout"
+        description="Are you sure you want to log out?"
+        confirmText="Logout"
+        cancelText="Cancel"
+        confirmLoading={isLoggingOut}
+        onClose={() => setLogoutModalVisible(false)}
+        onConfirm={handleLogout}
+      />
     </View>
   );
 }

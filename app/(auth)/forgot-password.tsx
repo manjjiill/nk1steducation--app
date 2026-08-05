@@ -43,9 +43,7 @@ export default function ForgotPassword() {
       setSuccessMessage(
         message || "Password reset instructions have been sent to your email.",
       );
-    } catch (error) {
-      console.log("FORGOT PASSWORD ERROR:", error);
-    }
+    } catch {}
   };
 
   return (

@@ -50,7 +50,6 @@ export async function getBatchNotices(
       dataCount: response.total ?? 0,
     };
   } catch (error) {
-    console.log("GET BATCH NOTICES ERROR:", error);
 
     return {
       notices: [],

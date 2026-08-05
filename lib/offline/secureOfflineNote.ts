@@ -1,7 +1,12 @@
 import { Directory, File, Paths } from "expo-file-system";
+import * as FileSystem from "expo-file-system/legacy";
 import * as SecureStore from "expo-secure-store";
 import Aes from "react-native-aes-crypto";
 import { Note } from "../api/batch/batch.type";
+
+type OfflineDownloadNote = Note & {
+  pdfUrl: string;
+};
 
 const OFFLINE_NOTES_DIR = "offline-notes";
 const TEMP_NOTES_DIR = "temp-notes";
@@ -38,24 +43,15 @@ async function ensureDirectories() {
   const tempDownloadDir = getTempDownloadDirectory();
 
   if (!offlineDir.exists) {
-    offlineDir.create({
-      intermediates: true,
-      idempotent: true,
-    });
+    offlineDir.create({ intermediates: true, idempotent: true });
   }
 
   if (!tempDir.exists) {
-    tempDir.create({
-      intermediates: true,
-      idempotent: true,
-    });
+    tempDir.create({ intermediates: true, idempotent: true });
   }
 
   if (!tempDownloadDir.exists) {
-    tempDownloadDir.create({
-      intermediates: true,
-      idempotent: true,
-    });
+    tempDownloadDir.create({ intermediates: true, idempotent: true });
   }
 }
 
@@ -63,7 +59,6 @@ async function getOrCreateNoteKey(noteId: string) {
   const keyName = `${KEY_PREFIX}${noteId}`;
 
   const existingKey = await SecureStore.getItemAsync(keyName);
-
   if (existingKey) return existingKey;
 
   const newKey = await Aes.randomKey(32);
@@ -79,8 +74,12 @@ async function deleteNoteKey(noteId: string) {
   await SecureStore.deleteItemAsync(`${KEY_PREFIX}${noteId}`);
 }
 
-export async function saveEncryptedOfflineNote(note: Note) {
-  if (!note.pdfUrl) {
+export async function saveEncryptedOfflineNote(note: OfflineDownloadNote) {
+  if (!note?._id) {
+    throw new Error("Note ID not found");
+  }
+
+  if (!note?.pdfUrl) {
     throw new Error("PDF URL not found");
   }
 
@@ -98,10 +97,21 @@ export async function saveEncryptedOfflineNote(note: Note) {
     tempDownloadFile.delete();
   }
 
-  await File.downloadFileAsync(note.pdfUrl, tempDownloadFile);
+  console.log("DOWNLOADING SIGNED PDF:", note.pdfUrl);
+
+  const downloadResult = await FileSystem.downloadAsync(
+    note.pdfUrl,
+    tempDownloadFile.uri,
+  );
+
+  console.log("PDF DOWNLOAD RESULT:", downloadResult);
+
+  if (downloadResult.status !== 200) {
+    throw new Error(`Failed to download PDF. Status: ${downloadResult.status}`);
+  }
 
   if (!tempDownloadFile.exists) {
-    throw new Error("Failed to download PDF");
+    throw new Error("Failed to save downloaded PDF");
   }
 
   const base64Pdf = await tempDownloadFile.base64();
@@ -118,14 +128,15 @@ export async function saveEncryptedOfflineNote(note: Note) {
     }),
   );
 
-  tempDownloadFile.delete();
+  if (tempDownloadFile.exists) {
+    tempDownloadFile.delete();
+  }
 
   return encryptedFile.uri;
 }
 
 export async function getOfflineEncryptedNoteUri(noteId: string) {
   const encryptedFile = getEncryptedNoteFile(noteId);
-
   return encryptedFile.exists ? encryptedFile.uri : null;
 }
 
@@ -176,17 +187,9 @@ export async function deleteOfflineNoteSecurely(noteId: string) {
   const tempPdfFile = getTempPdfFile(noteId);
   const tempDownloadFile = getTempDownloadFile(noteId);
 
-  if (encryptedFile.exists) {
-    encryptedFile.delete();
-  }
-
-  if (tempPdfFile.exists) {
-    tempPdfFile.delete();
-  }
-
-  if (tempDownloadFile.exists) {
-    tempDownloadFile.delete();
-  }
+  if (encryptedFile.exists) encryptedFile.delete();
+  if (tempPdfFile.exists) tempPdfFile.delete();
+  if (tempDownloadFile.exists) tempDownloadFile.delete();
 
   await deleteNoteKey(noteId);
 }

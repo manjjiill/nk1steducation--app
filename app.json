@@ -1,17 +1,20 @@
 {
   "expo": {
-    "scheme": "nk1steducation",
-    "name": "nk1steducation",
+    "name": "NK Education",
     "slug": "nk1steducation",
     "version": "1.0.0",
-    "orientation": "portrait",
     "icon": "./assets/icon.png",
-    "userInterfaceStyle": "light",
+    "splash": {
+      "image": "./assets/splash.png",
+      "resizeMode": "contain",
+      "backgroundColor": "#FFFFFF"
+    },
     "newArchEnabled": true,
     "plugins": [
       "expo-router",
       "expo-secure-store",
       "./withZoomManifest.js",
+      "./withNetworkConfig.js",
       [
         "@react-native-google-signin/google-signin",
         {
@@ -33,41 +36,66 @@
         {
           "android": {
             "minSdkVersion": 28,
-            "usesCleartextTraffic": true
+            "compileSdkVersion": 36,
+            "targetSdkVersion": 36,
+            "buildToolsVersion": "36.0.0",
+            "usesCleartextTraffic": true,
+            "gradleProperties": [
+              {
+                "key": "org.gradle.jvmargs",
+                "value": "-Xmx6g -XX:MaxMetaspaceSize=1g -XX:+HeapDumpOnOutOfMemoryError -Dfile.encoding=UTF-8"
+              },
+              {
+                "key": "org.gradle.workers.max",
+                "value": "2"
+              },
+              {
+                "key": "org.gradle.parallel",
+                "value": "false"
+              }
+            ]
+          },
+          "ios": {
+            "useFrameworks": "static",
+            "deploymentTarget": "15.1"
           }
         }
       ]
     ],
-    "ios": {
-      "icon": "./assets/icon.png",
-      "supportsTablet": true,
-      "bundleIdentifier": "com.nk1steducation.app",
-      "infoPlist": {
-        "ITSAppUsesNonExemptEncryption": false
-      }
-    },
     "android": {
+      "allowBackup": false,
+      "userInterfaceStyle": "light",
+      "permissions": [
+        "android.permission.INTERNET",
+        "android.permission.ACCESS_NETWORK_STATE",
+        "android.permission.ACCESS_WIFI_STATE",
+        "android.permission.RECORD_AUDIO",
+        "android.permission.MODIFY_AUDIO_SETTINGS",
+        "android.permission.READ_PHONE_STATE",
+        "android.permission.BLUETOOTH",
+        "android.permission.BLUETOOTH_ADMIN",
+        "android.permission.BLUETOOTH_CONNECT",
+        "android.permission.BLUETOOTH_SCAN",
+        "android.permission.FOREGROUND_SERVICE",
+        "android.permission.FOREGROUND_SERVICE_MICROPHONE",
+        "android.permission.FOREGROUND_SERVICE_CONNECTED_DEVICE",
+        "android.permission.POST_NOTIFICATIONS",
+        "android.permission.WAKE_LOCK",
+        "android.permission.DOWNLOAD_WITHOUT_NOTIFICATION",
+        "android.permission.READ_EXTERNAL_STORAGE",
+        "android.permission.WRITE_EXTERNAL_STORAGE"
+      ],
+      "blockedPermissions": [
+        "android.permission.READ_EXTERNAL_STORAGE",
+        "android.permission.WRITE_EXTERNAL_STORAGE",
+        "android.permission.SYSTEM_ALERT_WINDOW",
+        "android.permission.FOREGROUND_SERVICE_CAMERA",
+        "android.permission.FOREGROUND_SERVICE_MEDIA_PROJECTION",
+        "android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK"
+      ],
       "package": "com.nk1steducation.app",
-      "adaptiveIcon": {
-        "icon": "./assets/icon.png",
-        "backgroundColor": "#ffffff"
-      },
-      "edgeToEdgeEnabled": true,
-      "predictiveBackGestureEnabled": false,
-      "intentFilters": [
-        {
-          "action": "VIEW",
-          "autoVerify": true,
-          "data": [
-            {
-              "scheme": "https",
-              "host": "www.nk1steducation.com",
-              "pathPrefix": "/reset-password"
-            }
-          ],
-          "category": ["BROWSABLE", "DEFAULT"]
-        }
-      ]
+      "versionCode": 15,
+      "softwareKeyboardLayoutMode": "resize"
     },
     "web": {
       "favicon": "./assets/favicon.png"
@@ -76,6 +104,12 @@
       "router": {},
       "eas": {
         "projectId": "d295ce9d-aa4e-4428-b359-fa965ca80e83"
+      }
+    },
+    "ios": {
+      "bundleIdentifier": "com.nk1steducation.app",
+      "infoPlist": {
+        "ITSAppUsesNonExemptEncryption": false
       }
     }
   }

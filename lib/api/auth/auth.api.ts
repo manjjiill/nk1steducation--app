@@ -1,3 +1,4 @@
+import AsyncStorage from "@react-native-async-storage/async-storage";
 import {
   clearTokens,
   getAccessToken,
@@ -17,6 +18,8 @@ import type {
   User,
   UserResponse,
 } from "./auth.type";
+
+const OFFLINE_USER_CACHE_KEY = "@offline_user_profile_cache";
 
 function extractAuthData(response: AuthResponse): {
   user: User;
@@ -53,12 +56,17 @@ export async function login(input: LoginInput): Promise<User> {
     body: JSON.stringify(input),
   });
 
+  console.log("hii");
+
   const { user, accessToken, refreshToken } = extractAuthData(response);
 
   await saveTokens({
     accessToken,
     refreshToken,
   });
+
+  // Cache user data instantly on login
+  await AsyncStorage.setItem(OFFLINE_USER_CACHE_KEY, JSON.stringify(user));
 
   return user;
 }
@@ -77,11 +85,17 @@ export async function register(input: RegisterInput): Promise<User> {
     refreshToken,
   });
 
+  // Cache user data instantly on signup
+  await AsyncStorage.setItem(OFFLINE_USER_CACHE_KEY, JSON.stringify(user));
+
   return user;
 }
 
 export async function logout(): Promise<void> {
   await clearTokens();
+
+  // Clear user profile cache on logout
+  await AsyncStorage.removeItem(OFFLINE_USER_CACHE_KEY);
 
   try {
     await apiFetch<void>("/v2/mobile-auth/logout", {
@@ -127,12 +141,28 @@ export async function getCurrentUser(): Promise<User | null> {
       user?: User;
     }>("/v1/users/me");
 
-    if (response.status !== "success") {
-      return null;
+    const fetchedUser = response.data?.user ?? response.user ?? null;
+
+    if (response.status === "success" && fetchedUser) {
+      // ✅ Update the persistent profile cache while online
+      await AsyncStorage.setItem(
+        OFFLINE_USER_CACHE_KEY,
+        JSON.stringify(fetchedUser),
+      );
+      return fetchedUser;
     }
 
-    return response.data?.user ?? response.user ?? null;
+    return null;
   } catch (error) {
+    // ✅ FALLBACK: If network request fails, look for locally cached profile metadata
+    try {
+      const cachedUserData = await AsyncStorage.getItem(OFFLINE_USER_CACHE_KEY);
+      if (cachedUserData) {
+        return JSON.parse(cachedUserData) as User;
+      }
+    } catch (cacheError) {
+      console.error("Failed to parse cached user payload", cacheError);
+    }
     return null;
   }
 }
@@ -162,6 +192,9 @@ export async function updateProfile(
     throw new Error("Updated user not found in response");
   }
 
+  // Keep local storage up-to-date with profile updates
+  await AsyncStorage.setItem(OFFLINE_USER_CACHE_KEY, JSON.stringify(user));
+
   return user;
 }
 
@@ -185,6 +218,9 @@ export async function updatePassword(
   if (!user) {
     throw new Error("Updated user not found in response");
   }
+
+  // Keep local storage up-to-date with password state updates
+  await AsyncStorage.setItem(OFFLINE_USER_CACHE_KEY, JSON.stringify(user));
 
   return user;
 }
@@ -221,6 +257,8 @@ export async function loginWithGoogle(input: GoogleLoginInput): Promise<User> {
     accessToken,
     refreshToken,
   });
+
+  await AsyncStorage.setItem(OFFLINE_USER_CACHE_KEY, JSON.stringify(user));
 
   return user;
 }

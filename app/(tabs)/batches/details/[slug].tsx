@@ -71,7 +71,7 @@ const ITEMS: Item[] = [
 ];
 
 const PurchasedBatchDetails = () => {
-  const { slug } = useLocalSearchParams();
+  const { slug, from } = useLocalSearchParams();
 
   const batchSlug = Array.isArray(slug) ? slug[0] : slug;
 
@@ -135,12 +135,17 @@ const PurchasedBatchDetails = () => {
   };
 
   const handleBack = () => {
-    if (batchSlug) {
-      router.replace(`/batches/${batchSlug}` as any);
+    if (from) {
+      router.replace(from as string);
       return;
     }
 
-    router.replace("/batches");
+    if (router.canGoBack()) {
+      router.back();
+      return;
+    }
+
+    router.replace(`/batches/${batchSlug}`);
   };
 
   if (isLoadingUser || isLoadingBatch) {

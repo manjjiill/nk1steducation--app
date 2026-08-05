@@ -28,7 +28,6 @@ export async function getLiveClassJoinData(
 
     return response.data ?? null;
   } catch (error) {
-    console.log("GET LIVE CLASS JOIN DATA ERROR:", error);
     return null;
   }
 }

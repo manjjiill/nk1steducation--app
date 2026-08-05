@@ -86,7 +86,7 @@ const CTACard = () => {
 
       <View className="w-full h-auto aspect-square overflow-hidden">
         <Image
-          source={require("../../../assets/images/narendra.jpeg")}
+          source={require("../../../assets/images/narendra.png")}
           className="w-full h-full"
           resizeMode="cover"
         />

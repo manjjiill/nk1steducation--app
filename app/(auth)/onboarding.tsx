@@ -10,19 +10,20 @@ import {
 } from "react-native";
 import { LinearGradient } from "expo-linear-gradient";
 import { fontFamily } from "../../constants/fonts";
+import { setHasSeenOnboarding } from "../../lib/onboarding/onboarding-store";
 
 const slides = [
   {
-    title: "Learn without limits",
-    text: "Build your skills with structured lessons and practical exercises.",
+    title: "Master Every Concept",
+    text: "Learn Physics, Chemistry, Mathematics, and more with expert-led video lessons and interactive practice.",
   },
   {
-    title: "Track your progress",
-    text: "Stay motivated with clear goals, streaks, and learning insights.",
+    title: "Track Your Preparation",
+    text: "Monitor your progress with quizzes, performance insights, and daily study streaks.",
   },
   {
-    title: "Grow every day",
-    text: "Personalized learning paths designed for your success.",
+    title: "Achieve Your Goals",
+    text: "Follow personalized learning paths and prepare confidently for exams and academic success.",
   },
 ];
 
@@ -33,7 +34,8 @@ export default function Onboarding() {
 
   const handleNext = () => {
     if (activeIndex === slides.length - 1) {
-      router.push("/signup");
+      setHasSeenOnboarding();
+      router.replace("/auth");
     } else {
       setActiveIndex((prev) => prev + 1);
     }

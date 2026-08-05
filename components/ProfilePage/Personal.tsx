@@ -1,5 +1,6 @@
 import { useEffect } from "react";
-import { View } from "react-native";
+import { Platform, View, ScrollView } from "react-native";
+import { KeyboardAwareScrollView } from "react-native-keyboard-aware-scroll-view";
 import { PageBanner } from "../ui/PageBanner";
 import { Input } from "../ui/Input";
 import { Button } from "../ui/Button";
@@ -10,7 +11,6 @@ import Toast from "react-native-toast-message";
 
 import { useAuth } from "../../lib/api/auth/auth.hook";
 import { showErrorToast } from "../../utils/showErrorToast";
-import { ScrollView } from "react-native-gesture-handler";
 
 const profileSchema = z.object({
   fullName: z.string().min(2, "Full name is required"),
@@ -125,11 +125,18 @@ export default function Personal() {
   };
 
   return (
-    <ScrollView
-      className="flex-1 bg-white"
-      contentContainerClassName="px-1.5 mt-6 gap-5 pb-[8.5rem]"
+    <KeyboardAwareScrollView
+      style={{ flex: 1, backgroundColor: "#ffffff" }}
+      contentContainerStyle={{
+        paddingHorizontal: 6,
+        paddingTop: 24,
+        paddingBottom: 150,
+        flexGrow: 1,
+      }}
       keyboardShouldPersistTaps="handled"
       showsVerticalScrollIndicator={false}
+      enableOnAndroid={true}
+      extraScrollHeight={Platform.OS === "ios" ? 20 : 20}
     >
       <PageBanner
         title="Personal"
@@ -196,6 +203,6 @@ export default function Personal() {
           />
         </View>
       </View>
-    </ScrollView>
+    </KeyboardAwareScrollView>
   );
 }

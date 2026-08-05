@@ -1,5 +1,13 @@
-import React, { useCallback, useEffect, useMemo, useState } from "react";
-import { ScrollView, View } from "react-native";
+import React, {
+  memo,
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
+import { InteractionManager, ScrollView, Text, View } from "react-native";
+
 import { ExamAccessState } from "./Tabs";
 import QuestionCard from "../../../Cards/Question";
 import { useQuestionNavigation } from "../../../../hooks/useQuestionNavigation";
@@ -17,9 +25,8 @@ import {
 import { Button } from "@/components/ui/Button";
 import ExamStateCard from "./ExamState";
 import type { ExamAttempt } from "@/lib/api/exam/attempt/attempt.type";
-
-// Adjust this import path to match where your ConfirmationModal is located
 import { ConfirmationModal } from "@/components/ui/ConfirmationModal";
+import { formatExamTimer } from "@/utils/examTimer";
 
 type Props = {
   exam: ExamType;
@@ -32,6 +39,10 @@ type Props = {
   onStickySelectChange: (handler: ((index: number) => void) | null) => void;
   onSubmitChange?: (handler: (() => void) | null) => void;
 };
+
+const INITIAL_QUESTION_RENDER_COUNT = 4;
+const QUESTION_RENDER_BATCH_SIZE = 4;
+const QUESTION_RENDER_BATCH_DELAY = 60;
 
 function getQuestionId(question: ExamQuestion) {
   return question._id || question.id || "";
@@ -55,6 +66,81 @@ function getCorrectOptionId(question: ExamQuestion) {
   );
 }
 
+function ExamTimer({ durationMinutes }: { durationMinutes: number }) {
+  const [remainingSeconds, setRemainingSeconds] = useState(
+    durationMinutes * 60,
+  );
+
+  useEffect(() => {
+    setRemainingSeconds(durationMinutes * 60);
+
+    const interval = setInterval(() => {
+      setRemainingSeconds((prev) => Math.max(prev - 1, 0));
+    }, 1000);
+
+    return () => clearInterval(interval);
+  }, [durationMinutes]);
+
+  return (
+    <View className="items-center -mt-2.5 mb-4">
+      <View className="px-4 py-2 rounded-full w-full bg-red-50 border border-red-100">
+        <Text className="text-red-600 text-center text-base font-saansSemiBold tracking-tight">
+          {formatExamTimer(remainingSeconds)}
+        </Text>
+      </View>
+    </View>
+  );
+}
+
+type QuestionRowProps = {
+  item: ExamQuestion;
+  index: number;
+  selectedOptionId: string | null;
+  setQuestionRef: (questionId: string, ref: View | null) => void;
+  onSelectOption: (questionId: string, optionId: string) => void;
+};
+
+const QuestionRow = memo(function QuestionRow({
+  item,
+  index,
+  selectedOptionId,
+  setQuestionRef,
+  onSelectOption,
+}: QuestionRowProps) {
+  const questionId = getQuestionId(item);
+
+  const options = useMemo(() => normalizeOptions(item), [item]);
+
+  const correctOptionId = useMemo(() => getCorrectOptionId(item), [item]);
+
+  const handleSelectOption = useCallback(
+    (optionId: string) => {
+      onSelectOption(questionId, optionId);
+    },
+    [questionId, onSelectOption],
+  );
+
+  return (
+    <View
+      ref={(ref) => {
+        setQuestionRef(questionId, ref);
+      }}
+    >
+      <QuestionCard
+        index={index + 1}
+        question={item.question}
+        marks={item.marks}
+        hint={item.hint ?? item.explanation ?? undefined}
+        options={options}
+        mode="play"
+        selectedOptionId={selectedOptionId}
+        correctOptionId={correctOptionId}
+        onSelectOption={handleSelectOption}
+      />
+    </View>
+  );
+});
+
 export default function Exam({
   exam,
   attempt,
@@ -69,10 +155,15 @@ export default function Exam({
   const hasStartedAttempt = attempt?.status === "started";
 
   const [answers, setAnswers] = useState<Record<string, string>>({});
-
-  // Modal states
   const [isStartModalVisible, setIsStartModalVisible] = useState(false);
   const [isSubmitModalVisible, setIsSubmitModalVisible] = useState(false);
+  const [hasSubmittedOnce, setHasSubmittedOnce] = useState(false);
+
+  const [visibleQuestionCount, setVisibleQuestionCount] = useState(
+    INITIAL_QUESTION_RENDER_COUNT,
+  );
+
+  const renderTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const startAttemptMutation = useStartExamAttempt(exam._id);
   const submitAttemptMutation = useSubmitExamAttempt(exam._id);
@@ -82,6 +173,10 @@ export default function Exam({
       return (a.order ?? 0) - (b.order ?? 0);
     });
   }, [exam.questions]);
+
+  const visibleQuestions = useMemo(() => {
+    return questions.slice(0, visibleQuestionCount);
+  }, [questions, visibleQuestionCount]);
 
   const { activeQuestionIndex, handleJumpToQuestion, setQuestionRef } =
     useQuestionNavigation({
@@ -95,15 +190,93 @@ export default function Exam({
   const isSticky =
     scrollY > 520 && state === "can_give_exam" && hasStartedAttempt;
 
+  useEffect(() => {
+    if (!hasStartedAttempt) {
+      setVisibleQuestionCount(INITIAL_QUESTION_RENDER_COUNT);
+      return;
+    }
+
+    setVisibleQuestionCount(
+      Math.min(INITIAL_QUESTION_RENDER_COUNT, questions.length),
+    );
+
+    let cancelled = false;
+
+    const task = InteractionManager.runAfterInteractions(() => {
+      const renderNextBatch = () => {
+        if (cancelled) return;
+
+        setVisibleQuestionCount((prev) => {
+          if (prev >= questions.length) return prev;
+
+          return Math.min(prev + QUESTION_RENDER_BATCH_SIZE, questions.length);
+        });
+
+        renderTimerRef.current = setTimeout(
+          renderNextBatch,
+          QUESTION_RENDER_BATCH_DELAY,
+        );
+      };
+
+      renderTimerRef.current = setTimeout(
+        renderNextBatch,
+        QUESTION_RENDER_BATCH_DELAY,
+      );
+    });
+
+    return () => {
+      cancelled = true;
+      task.cancel();
+
+      if (renderTimerRef.current) {
+        clearTimeout(renderTimerRef.current);
+      }
+    };
+  }, [hasStartedAttempt, questions.length]);
+
+  const handleSelectAnswer = useCallback(
+    (questionId: string, optionId: string) => {
+      setAnswers((prev) => {
+        if (prev[questionId] === optionId) return prev;
+
+        return {
+          ...prev,
+          [questionId]: optionId,
+        };
+      });
+    },
+    [],
+  );
+
   const handleStartExam = useCallback(() => {
-    if (hasStartedAttempt || startAttemptMutation.isPending) return;
+    if (
+      hasStartedAttempt ||
+      startAttemptMutation.isPending ||
+      isStartModalVisible
+    ) {
+      return;
+    }
+
     setIsStartModalVisible(true);
-  }, [hasStartedAttempt, startAttemptMutation]);
+  }, [hasStartedAttempt, startAttemptMutation.isPending, isStartModalVisible]);
 
   const handleSubmitExam = useCallback(() => {
-    if (!hasStartedAttempt || submitAttemptMutation.isPending) return;
+    if (
+      !hasStartedAttempt ||
+      submitAttemptMutation.isPending ||
+      isSubmitModalVisible ||
+      hasSubmittedOnce
+    ) {
+      return;
+    }
+
     setIsSubmitModalVisible(true);
-  }, [hasStartedAttempt, submitAttemptMutation]);
+  }, [
+    hasStartedAttempt,
+    submitAttemptMutation.isPending,
+    isSubmitModalVisible,
+    hasSubmittedOnce,
+  ]);
 
   const confirmStartExam = useCallback(() => {
     startAttemptMutation.mutate(undefined, {
@@ -117,9 +290,12 @@ export default function Exam({
   }, [startAttemptMutation]);
 
   const confirmSubmitExam = useCallback(() => {
+    setHasSubmittedOnce(true);
+
     const payload = {
       answers: questions.map((question) => {
         const questionId = getQuestionId(question);
+
         return {
           questionId,
           selectedOptionId: answers[questionId] ?? null,
@@ -135,6 +311,7 @@ export default function Exam({
         onSubmitChange?.(null);
       },
       onError: () => {
+        setHasSubmittedOnce(false);
         setIsSubmitModalVisible(false);
       },
     });
@@ -147,18 +324,35 @@ export default function Exam({
     onSubmitChange,
   ]);
 
+  const handleSelectQuestion = useCallback(
+    (index: number) => {
+      if (index >= visibleQuestionCount) {
+        setVisibleQuestionCount(index + 1);
+
+        requestAnimationFrame(() => {
+          handleJumpToQuestion(index);
+        });
+
+        return;
+      }
+
+      handleJumpToQuestion(index);
+    },
+    [visibleQuestionCount, handleJumpToQuestion],
+  );
+
   useEffect(() => {
     if (state !== "can_give_exam" || !hasStartedAttempt) {
       onStickySelectChange(null);
       return;
     }
 
-    onStickySelectChange(handleJumpToQuestion);
+    onStickySelectChange(handleSelectQuestion);
 
     return () => {
       onStickySelectChange(null);
     };
-  }, [state, hasStartedAttempt, handleJumpToQuestion, onStickySelectChange]);
+  }, [state, hasStartedAttempt, handleSelectQuestion, onStickySelectChange]);
 
   useEffect(() => {
     if (!questions.length || !isSticky) {
@@ -248,44 +442,43 @@ export default function Exam({
         <QuestionNavigator
           total={questions.length}
           activeIndex={activeQuestionIndex}
-          onSelect={handleJumpToQuestion}
+          onSelect={handleSelectQuestion}
         />
 
-        {questions.map((item, index) => {
+        {!!exam.durationMinutes && (
+          <ExamTimer durationMinutes={exam.durationMinutes} />
+        )}
+
+        {visibleQuestions.map((item, index) => {
           const questionId = getQuestionId(item);
 
           return (
-            <View
+            <QuestionRow
               key={questionId}
-              ref={(ref) => {
-                setQuestionRef(questionId, ref);
-              }}
-            >
-              <QuestionCard
-                index={index + 1}
-                question={item.question}
-                marks={item.marks}
-                hint={item.hint ?? item.explanation ?? undefined}
-                options={normalizeOptions(item)}
-                mode="play"
-                selectedOptionId={answers[questionId] ?? null}
-                correctOptionId={getCorrectOptionId(item)}
-                onSelectOption={(optionId) => {
-                  setAnswers((prev) => ({
-                    ...prev,
-                    [questionId]: optionId,
-                  }));
-                }}
-              />
-            </View>
+              item={item}
+              index={index}
+              selectedOptionId={answers[questionId] ?? null}
+              setQuestionRef={setQuestionRef}
+              onSelectOption={handleSelectAnswer}
+            />
           );
         })}
 
+        {visibleQuestionCount < questions.length && (
+          <View className="py-4 items-center">
+            <Text className="text-gray-500 text-sm">
+              Loading more questions...
+            </Text>
+          </View>
+        )}
+
         <Button
           title={
-            submitAttemptMutation.isPending ? "Submitting..." : "Submit Exam"
+            submitAttemptMutation.isPending || hasSubmittedOnce
+              ? "Submitting..."
+              : "Submit Exam"
           }
-          disabled={submitAttemptMutation.isPending}
+          disabled={submitAttemptMutation.isPending || hasSubmittedOnce}
           className="mt-4 !py-4"
           textClassName="uppercase !text-sm !font-saansSemiBold"
           onPress={handleSubmitExam}

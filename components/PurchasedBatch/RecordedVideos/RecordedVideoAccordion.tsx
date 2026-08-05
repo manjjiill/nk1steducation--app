@@ -15,9 +15,16 @@ export type RecordedVideoSubjectSection = {
 type Props = {
   item: RecordedVideoSubjectSection;
   onOpenSheet: (item: RecordedVideoSubjectSection) => void;
+  isOpen: boolean;
+  onToggle: () => void;
 };
 
-const RecordedVideoAccordion: React.FC<Props> = ({ item, onOpenSheet }) => {
+const RecordedVideoAccordion: React.FC<Props> = ({
+  item,
+  onOpenSheet,
+  isOpen,
+  onToggle,
+}) => {
   const router = useRouter();
 
   const videos = Array.isArray(item.videos) ? item.videos : [];
@@ -28,7 +35,6 @@ const RecordedVideoAccordion: React.FC<Props> = ({ item, onOpenSheet }) => {
     const videoId = getYoutubeVideoId(video.videoUrl);
 
     if (!videoId) {
-      console.log("Invalid video URL:", video.videoUrl);
       return;
     }
 
@@ -43,6 +49,8 @@ const RecordedVideoAccordion: React.FC<Props> = ({ item, onOpenSheet }) => {
 
   return (
     <Accordion
+      isOpen={isOpen}
+      onToggle={onToggle}
       header={
         <View>
           <Text className="text-2xl font-editorialRegular tracking-tight text-light-primary">

@@ -1,8 +1,11 @@
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import { ActivityIndicator, View, ScrollView, Alert } from "react-native";
+import AsyncStorage from "@react-native-async-storage/async-storage";
 import { useRouter } from "expo-router";
 import Toast from "react-native-toast-message";
+import { Ionicons } from "@expo/vector-icons";
 import { PageBanner } from "../ui/PageBanner";
+import { P } from "../ui/Typography";
 import NoResults from "../ui/NoResults";
 import { NoteCard } from "../Cards/Note";
 import {
@@ -12,15 +15,52 @@ import {
 import { prepareOfflineNoteForViewing } from "../../lib/offline/secureOfflineNote";
 import { showErrorToast } from "../../utils/showErrorToast";
 
+const SAVED_NOTES_SWIPE_HINT_KEY = "saved_notes_swipe_hint_seen";
+
 export default function SavedNotes() {
   const router = useRouter();
 
   const [deletingNoteId, setDeletingNoteId] = useState<string | null>(null);
+  const [showSwipeHint, setShowSwipeHint] = useState(false);
 
   const { offlineNotes, isLoadingOfflineNotes, errorOfflineNotes } =
     useMyOfflineNotes();
 
   const { removeOffline } = useRemoveOfflineNote();
+
+  useEffect(() => {
+    if (isLoadingOfflineNotes) return;
+    if (errorOfflineNotes) return;
+    if (!offlineNotes || offlineNotes.length === 0) return;
+
+    let isActive = true;
+
+    const run = async () => {
+      try {
+        const seen = await AsyncStorage.getItem(SAVED_NOTES_SWIPE_HINT_KEY);
+
+        if (seen === "true") return;
+
+        await AsyncStorage.setItem(SAVED_NOTES_SWIPE_HINT_KEY, "true");
+
+        requestAnimationFrame(() => {
+          if (!isActive) return;
+
+          setShowSwipeHint(true);
+
+          setTimeout(() => {
+            if (isActive) setShowSwipeHint(false);
+          }, 4000);
+        });
+      } catch (e) {}
+    };
+
+    run();
+
+    return () => {
+      isActive = false;
+    };
+  }, [isLoadingOfflineNotes, errorOfflineNotes, offlineNotes.length]);
 
   const handleViewNote = async (noteId: string, title: string) => {
     try {
@@ -36,7 +76,6 @@ export default function SavedNotes() {
         },
       });
     } catch (error) {
-      console.log("OPEN SAVED NOTE ERROR:", error);
       showErrorToast(error, "Could not open note");
     }
   };
@@ -65,7 +104,6 @@ export default function SavedNotes() {
                 text2: "This note has been deleted from offline storage.",
               });
             } catch (error) {
-              console.log("DELETE SAVED NOTE ERROR:", error);
               showErrorToast(error, "Could not delete saved note");
             } finally {
               setDeletingNoteId(null);
@@ -100,9 +138,22 @@ export default function SavedNotes() {
               description="Something went wrong while loading your saved notes."
             />
           </View>
-        ) : offlineNotes.length > 0 ? (
+        ) : offlineNotes?.length > 0 ? (
           <View className="px-6 mt-6 gap-4">
-            {offlineNotes.map((offlineNote) => {
+            {showSwipeHint && (
+              <View className="flex-row items-center gap-2 rounded-2xl bg-light-background border border-black/10 px-3.5 py-3">
+                <Ionicons
+                  name="arrow-forward-circle-outline"
+                  size={18}
+                  color="#000"
+                />
+                <P className="flex-1 text-xs font-saansRegular text-black/60">
+                  Tip: swipe a saved note to the right to delete it.
+                </P>
+              </View>
+            )}
+
+            {offlineNotes.map((offlineNote, index) => {
               const note = offlineNote.note;
 
               if (!note) return null;
@@ -114,6 +165,7 @@ export default function SavedNotes() {
                   onView={() => handleViewNote(note._id, note.title)}
                   onDelete={() => handleDeleteNote(note._id, note.title)}
                   isDeleting={deletingNoteId === note._id}
+                  hintSwipe={showSwipeHint && index === 0}
                 />
               );
             })}

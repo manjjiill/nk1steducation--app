@@ -10,9 +10,15 @@ import { Button } from "../../../components/ui/Button";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { usePublicBatch } from "../../../lib/api/batch/batch.hook";
 import { useMemo } from "react";
-import { getYoutubeVideoId } from "../../../utils";
+import {
+  getYoutubeVideoId,
+  hasMeaningfulHtml,
+  openSafeLink,
+} from "../../../utils";
 import { useWindowDimensions } from "react-native";
 import { RichText } from "../../../components/ui/RichText";
+import Toast from "react-native-toast-message";
+import { PullToRefresh } from "@/components/ui/PullToRefresh";
 
 const participantImages = [
   require("../../../assets/images/participants/1.jpeg"),
@@ -57,7 +63,8 @@ export default function BatchDetails() {
 
   const batchIdOrSlug = Array.isArray(slug) ? slug[0] : slug;
 
-  const { batch, isLoadingBatch, errorBatch } = usePublicBatch(batchIdOrSlug);
+  const { batch, isLoadingBatch, errorBatch, refetchBatch } =
+    usePublicBatch(batchIdOrSlug);
 
   const enrolledCount = useMemo(
     () => getFakeEnrolledCount(batch?._id || batch?.slug),
@@ -66,10 +73,17 @@ export default function BatchDetails() {
 
   const videoId = getYoutubeVideoId(batch?.detailsVideo);
 
+  const handleRefresh = async () => {
+    await refetchBatch?.();
+  };
+
   if (isLoadingBatch) {
     return (
-      <View className="flex-1 bg-gray-50 items-center justify-center">
+      <View className="flex-1 items-center justify-center bg-white">
         <ActivityIndicator />
+        <Text className="mt-3 font-saansMedium text-gray-500">
+          Loading batches...
+        </Text>
       </View>
     );
   }
@@ -87,11 +101,24 @@ export default function BatchDetails() {
     );
   }
 
+  const handleBuyNow = () => {
+    if (!batch?.slug) {
+      Toast.show({
+        type: "error",
+        text1: "Invalid batch link",
+      });
+      return;
+    }
+
+    const url = `https://www.nk1steducation.com/batches/${batch.slug}`;
+    openSafeLink(url);
+  };
+
   return (
     <View className="flex-1 bg-gray-50">
-      <ScrollView
-        showsVerticalScrollIndicator={false}
-        contentContainerClassName="pb-[7.5rem]"
+      <PullToRefresh
+        onRefresh={handleRefresh}
+        contentContainerClassName="pb-[8.5rem] flex-grow"
       >
         <PageBanner type="singleBatch" backHref={"/batches"}>
           <View className="mt-[1.5rem] w-full">
@@ -148,34 +175,30 @@ export default function BatchDetails() {
           </View>
 
           <View className="flex-row gap-3 mt-[2.5rem]">
-            {!batch?.isPurchased ? (
-              <View className="flex-1">
-                <Button
-                  variant="blockPrimary"
-                  title={batch.isPurchased ? "Purchased" : "Buy Now"}
-                  onPress={() => console.log("Buy now", batch._id)}
-                  className="w-full"
-                  textClassName="uppercase font-saansBold text-sm"
-                />
-              </View>
+            {batch?.isPurchased ? (
+              <Button
+                variant="blockPrimary"
+                title="Explore"
+                onPress={() =>
+                  router.push(`/batches/details/${batch.slug}` as any)
+                }
+                className="w-full"
+                textClassName="uppercase font-saansBold text-sm"
+              />
             ) : (
-              <View className="flex-1">
-                <Button
-                  onPress={() =>
-                    router.push(`/batches/details/${batch.slug}` as any)
-                  }
-                  variant="outline"
-                  title="Explore"
-                  className="w-full"
-                  textClassName="uppercase font-saansBold text-sm"
-                />
-              </View>
+              <Button
+                variant="blockPrimary"
+                title="Buy Now"
+                onPress={handleBuyNow}
+                className="w-full"
+                textClassName="uppercase font-saansBold text-sm"
+              />
             )}
           </View>
         </PageBanner>
 
-        <View className="mt-[2.5rem] w-[90%] self-center gap-y-6">
-          {batch?.description && (
+        <View className="mt-[2.5rem] mb-[2.5rem] w-[90%] self-center gap-y-6">
+          {hasMeaningfulHtml(batch?.description) && (
             <ContentCard title="Batch Overview">
               <RichText
                 html={batch.description ?? "<p>No description available.</p>"}
@@ -189,7 +212,7 @@ export default function BatchDetails() {
             </ContentCard>
           ) : null}
         </View>
-      </ScrollView>
+      </PullToRefresh>
     </View>
   );
 }

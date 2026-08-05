@@ -11,21 +11,36 @@ type Props = {
   header: ReactNode;
   children: ReactNode;
   defaultOpen?: boolean;
+  isOpen?: boolean;
+  onToggle?: () => void;
 };
 
 const Accordion: React.FC<Props> = ({
   header,
   children,
   defaultOpen = false,
+  isOpen,
+  onToggle,
 }) => {
-  const [isOpen, setIsOpen] = useState(defaultOpen);
+  const [internalOpen, setInternalOpen] = useState(defaultOpen);
   const [contentHeight, setContentHeight] = useState(0);
 
-  const progress = useSharedValue(defaultOpen ? 1 : 0);
+  const opened = isOpen ?? internalOpen;
+
+  const progress = useSharedValue(opened ? 1 : 0);
 
   useEffect(() => {
-    progress.value = withTiming(isOpen ? 1 : 0, { duration: 250 });
-  }, [isOpen]);
+    progress.value = withTiming(opened ? 1 : 0, { duration: 250 });
+  }, [opened, progress]);
+
+  const handleToggle = () => {
+    if (onToggle) {
+      onToggle();
+      return;
+    }
+
+    setInternalOpen((prev) => !prev);
+  };
 
   const bodyStyle = useAnimatedStyle(() => ({
     height: progress.value * contentHeight,
@@ -43,7 +58,7 @@ const Accordion: React.FC<Props> = ({
   return (
     <View className="overflow-hidden rounded-2xl bg-light-primary/[0.05] border border-light-primary/[0.06]">
       <Pressable
-        onPress={() => setIsOpen((prev) => !prev)}
+        onPress={handleToggle}
         className="flex-row items-center justify-between px-5 py-5"
       >
         <View className="flex-1">{header}</View>

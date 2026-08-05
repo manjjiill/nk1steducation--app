@@ -1,12 +1,5 @@
 import React, { useCallback, useEffect, useRef, useState } from "react";
-import {
-  Animated,
-  Dimensions,
-  Image,
-  Pressable,
-  Text,
-  View,
-} from "react-native";
+import { Animated, Dimensions, Pressable, Text, View } from "react-native";
 import {
   Directions,
   FlingGestureHandler,
@@ -18,28 +11,48 @@ const { width } = Dimensions.get("screen");
 
 const DATA = [
   {
-    text: "This event was absolutely incredible! The vibe, the music, everything was just perfect.",
-    handle: "@afrovibes",
-    poster:
-      "https://www.creative-flyers.com/wp-content/uploads/2020/07/Afro-vibes-flyer-template.jpg",
+    text: "NK Education is one of the best online learning platforms in Nepal. The teachers explain every topic in a simple and easy way. Because of their guidance, my confidence and academic performance have improved greatly. Highly recommended for SEE students.",
+    handle: "nk1steducation",
+    poster: require("../../../assets/images/testimonials/testimonial-1.png"),
+    rank: "SEE 2082 | 3.96 GPA",
   },
   {
-    text: "Had the best night ever. The jungle theme was so immersive and fun!",
-    handle: "@jungleparty",
-    poster:
-      "https://www.creative-flyers.com/wp-content/uploads/2019/11/Jungle-Party-Flyer-Template-1.jpg",
+    text: "I am very happy to be a student of NK-1st Education. The classes are interactive, the study materials are excellent, and the teachers are always ready to help. It is truly a leading educational platform for quality learning.",
+    handle: "nk1steducation",
+    poster: require("../../../assets/images/testimonials/testimonial-2.png"),
+    rank: "KMC Scholar Rank 1 | 3.96 GPA",
   },
   {
-    text: "One of the most memorable celebrations I've been to. Highly recommend!",
-    handle: "@nycevents",
-    poster:
-      "https://www.creative-flyers.com/wp-content/uploads/2020/06/4th-Of-July-Invitation.jpg",
+    text: "NK-1st Education provides outstanding educational support for students. The lessons are clear, well-organized, and focused on exam success. Thanks to this platform, I achieved better results than I expected.",
+    handle: "nk1steducation",
+    poster: require("../../../assets/images/testimonials/testimonial-3.png"),
+    rank: "SEE 2082 | 3.96 GPA",
   },
   {
-    text: "Amazing crowd, great music, and beautiful atmosphere. Can’t wait for the next one!",
-    handle: "@summerfest",
-    poster:
-      "https://www.creative-flyers.com/wp-content/uploads/2020/07/Summer-Music-Festival-Poster.jpg",
+    text: "The best thing about NK-1st Education is that learning becomes enjoyable and easy. The teachers are friendly, experienced, and dedicated to student success. I recommend this platform to every student in Nepal.",
+    handle: "nk1steducation",
+    poster: require("../../../assets/images/testimonials/testimonial-4.png"),
+    rank: "KMC Scholar Rank 14",
+  },
+  {
+    text: "NK-1st Education is a top-quality online education platform in Nepal. The free and premium study resources are very helpful, and the teaching methods are excellent. Thank you for helping students achieve their academic goals and build a brighter future.",
+    handle: "nk1steducation",
+    poster: require("../../../assets/images/testimonials/testimonial-5.png"),
+    rank: "KMC Scholar Rank 24 | SEE 3.96",
+  },
+
+  {
+    text: "NK-1st Education is more than just an online learning platform—it is a place where students gain confidence and knowledge. The supportive teachers and excellent resources make learning enjoyable and effective.",
+    handle: "nk1steducation",
+    poster: require("../../../assets/images/testimonials/testimonial-6.png"),
+    rank: "KMC Scholar Rank 3 | SEE 2082 4 GPA",
+  },
+
+  {
+    text: "I love studying with NK-1st Education. The platform provides high-quality educational content, regular guidance, and useful practice materials. It has helped me become a better and more confident student. Highly recommended!",
+    handle: "nk1steducation",
+    poster: require("../../../assets/images/testimonials/testimonial-7.png"),
+    rank: "Rank 2 | SEE 4 GPA",
   },
 ];
 
@@ -158,6 +171,7 @@ export default function Slider() {
                     poster={item.poster}
                     text={item.text}
                     handle={item.handle}
+                    rank={item.rank}
                   />
                 </Animated.View>
               );
@@ -169,14 +183,18 @@ export default function Slider() {
               onPress={prev}
               className="w-16 h-16 rounded-xl bg-light-primary/10 items-center justify-center"
             >
-              <Text className="text-2xl font-bold text-light-primary">←</Text>
+              <Text className="text-[2.5rem] translate-y-[-.35rem] font-bold text-light-primary">
+                ←
+              </Text>
             </Pressable>
 
             <Pressable
               onPress={next}
               className="w-16 h-16 rounded-xl bg-light-primary/10 items-center justify-center"
             >
-              <Text className="text-2xl font-bold text-light-primary">→</Text>
+              <Text className="text-[2.5rem] translate-y-[-.35rem] font-bold text-light-primary">
+                →
+              </Text>
             </Pressable>
           </View>
         </View>

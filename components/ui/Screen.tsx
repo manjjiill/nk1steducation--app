@@ -1,5 +1,5 @@
 import { ReactNode } from "react";
-import { View, ScrollView } from "react-native";
+import { View, ScrollView, KeyboardAvoidingView, Platform } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import Svg, { Defs, RadialGradient, Rect, Stop } from "react-native-svg";
 
@@ -16,7 +16,10 @@ export function Screen({
 }: ScreenProps) {
   return (
     <View className="flex-1 bg-light-background dark:bg-dark-background">
-      <View className="absolute right-0 top-0 h-[40%] w-[80%]">
+      <View
+        pointerEvents="none"
+        className="absolute right-0 top-0 h-[40%] w-[80%]"
+      >
         <Svg height="100%" width="100%">
           <Defs>
             <RadialGradient id="grad" cx="100%" cy="0%" r="100%">
@@ -29,18 +32,24 @@ export function Screen({
       </View>
 
       <SafeAreaView className="flex-1">
-        {scroll ? (
-          <ScrollView
-            className="flex-1"
-            contentContainerClassName={className}
-            keyboardShouldPersistTaps="handled"
-            showsVerticalScrollIndicator={false}
-          >
-            {children}
-          </ScrollView>
-        ) : (
-          <View className={`flex-1 ${className}`}>{children}</View>
-        )}
+        <KeyboardAvoidingView
+          style={{ flex: 1 }}
+          behavior={Platform.OS === "ios" ? "padding" : "height"}
+          keyboardVerticalOffset={20}
+        >
+          {scroll ? (
+            <ScrollView
+              className="flex-1"
+              contentContainerStyle={{ flexGrow: 1 }}
+              keyboardShouldPersistTaps="handled"
+              showsVerticalScrollIndicator={false}
+            >
+              <View className={`flex-1 ${className}`}>{children}</View>
+            </ScrollView>
+          ) : (
+            <View className={`flex-1 ${className}`}>{children}</View>
+          )}
+        </KeyboardAvoidingView>
       </SafeAreaView>
     </View>
   );

@@ -3,15 +3,20 @@ import { PageBanner } from "../../components/ui/PageBanner";
 import { CourseCard } from "../../components/Cards/Course";
 import { useCourses } from "../../lib/api/course/course.hook";
 import NoResults from "../../components/ui/NoResults";
+import { PullToRefresh } from "@/components/ui/PullToRefresh";
 
 export default function Courses() {
-  const { courses, isLoadingCourses } = useCourses();
+  const { courses, isLoadingCourses, refetchCourses } = useCourses();
+
+  const handleRefresh = async () => {
+    await refetchCourses?.();
+  };
 
   return (
     <View className="bg-white flex-1">
-      <ScrollView
-        showsVerticalScrollIndicator={false}
-        contentContainerClassName="pb-10"
+      <PullToRefresh
+        onRefresh={handleRefresh}
+        contentContainerClassName="pb-10 flex-grow"
       >
         <PageBanner
           title="Courses"
@@ -40,7 +45,7 @@ export default function Courses() {
             ))}
           </View>
         )}
-      </ScrollView>
+      </PullToRefresh>
     </View>
   );
 }

@@ -1,22 +1,13 @@
 import React, { useMemo, useState } from "react";
 import DiscussionTabs from "./DiscussionTabs";
-import {
-  ActivityIndicator,
-  Modal,
-  Pressable,
-  ScrollView,
-  View,
-} from "react-native";
+import { ActivityIndicator, Pressable, View } from "react-native";
 import { PageBanner } from "../../ui/PageBanner";
 import { Ionicons } from "@expo/vector-icons";
 import { useRouter, useLocalSearchParams } from "expo-router";
 import { P } from "@/components/ui/Typography";
 import BottomSelectModal from "@/components/ui/BottomSelectModal";
 import { DiscussionPost } from "@/components/Cards/DiscussionPost";
-import {
-  useDiscussionPosts,
-  useInfiniteDiscussionPosts,
-} from "@/lib/api/discussion/discussion.hook";
+import { useInfiniteDiscussionPosts } from "@/lib/api/discussion/discussion.hook";
 import { FlatList } from "react-native-gesture-handler";
 import { DiscussionRestrictionStatus } from "@/lib/api/discussion/discussion.type";
 import Toast from "react-native-toast-message";
@@ -140,7 +131,7 @@ const Discussion = ({ restrictionStatus }: Props) => {
         data={[{ id: "discussion-content" }]}
         keyExtractor={(item) => item.id}
         showsVerticalScrollIndicator={false}
-        contentContainerStyle={{ paddingBottom: 120 }}
+        contentContainerStyle={{ paddingBottom: 150 }}
         onEndReached={handleEndReached}
         onEndReachedThreshold={0.4}
         refreshing={isFetching && !isFetchingNextPage && !isLoading}
@@ -218,7 +209,7 @@ const Discussion = ({ restrictionStatus }: Props) => {
       {canParticipate ? (
         <Pressable
           onPress={handleAddDiscussion}
-          className="absolute bottom-[6.5rem] right-6 h-[4.5rem] w-[4.5rem] rounded-full bg-light-primary items-center justify-center shadow-lg"
+          className="absolute bottom-[9rem] right-6 h-[3.75rem] w-[3.75rem] rounded-full bg-light-primary items-center justify-center shadow-lg"
         >
           <Ionicons name="add" size={30} color="#fff" />
         </Pressable>

@@ -1,12 +1,14 @@
+import AsyncStorage from "@react-native-async-storage/async-storage";
 import { apiFetch } from "../client";
 import { Note } from "../batch/batch.type";
 import type {
   OfflineNote,
-  OfflineNoteDownloadDataResponse,
   OfflineNoteResponse,
   OfflineNotesResponse,
   OfflineNoteStatusResponse,
 } from "./offlineNote.type";
+
+const OFFLINE_NOTES_CACHE_KEY = "@offline_notes_metadata_cache";
 
 export async function getMyOfflineNotes(): Promise<OfflineNote[]> {
   try {
@@ -14,13 +16,25 @@ export async function getMyOfflineNotes(): Promise<OfflineNote[]> {
       method: "GET",
     });
 
-    if (response.status !== "success") {
-      return [];
+    if (response.status === "success" && response.data?.offlineNotes) {
+      await AsyncStorage.setItem(
+        OFFLINE_NOTES_CACHE_KEY,
+        JSON.stringify(response.data.offlineNotes),
+      );
+      return response.data.offlineNotes;
     }
 
-    return response.data?.offlineNotes ?? [];
+    return [];
   } catch (error) {
-    console.log("GET MY OFFLINE NOTES ERROR:", error);
+    // ✅ FALLBACK: If network fails (offline), pull from the local cache
+    try {
+      const cachedData = await AsyncStorage.getItem(OFFLINE_NOTES_CACHE_KEY);
+      if (cachedData) {
+        return JSON.parse(cachedData) as OfflineNote[];
+      }
+    } catch (cacheError) {
+      console.error("Cache read failed", cacheError);
+    }
     return [];
   }
 }
@@ -44,7 +58,6 @@ export async function saveNoteForOffline(
 
     return response.data?.offlineNote ?? null;
   } catch (error) {
-    console.log("SAVE NOTE FOR OFFLINE ERROR:", error);
     throw error;
   }
 }
@@ -62,7 +75,6 @@ export async function removeOfflineNote(noteId: string): Promise<boolean> {
 
     return response.status === "success";
   } catch (error) {
-    console.log("REMOVE OFFLINE NOTE ERROR:", error);
     throw error;
   }
 }
@@ -84,31 +96,22 @@ export async function checkOfflineNoteStatus(noteId: string): Promise<boolean> {
 
     return Boolean(response.data?.isSaved);
   } catch (error) {
-    console.log("CHECK OFFLINE NOTE STATUS ERROR:", error);
     return false;
   }
 }
 
-export async function getOfflineNoteDownloadData(
-  noteId: string,
-): Promise<Note | null> {
-  try {
-    if (!noteId) return null;
+export async function getOfflineNoteDownloadData(noteId: string) {
+  const res = await apiFetch<{
+    status: string;
+    data: {
+      note: Note;
+      downloadUrl: string;
+      expiresIn: number;
+    };
+  }>(`/v2/offline-notes/${noteId}/download-data`);
 
-    const response = await apiFetch<OfflineNoteDownloadDataResponse>(
-      `/v2/offline-notes/${encodeURIComponent(noteId)}/download-data`,
-      {
-        method: "GET",
-      },
-    );
-
-    if (response.status !== "success") {
-      return null;
-    }
-
-    return response.data?.note ?? null;
-  } catch (error) {
-    console.log("GET OFFLINE NOTE DOWNLOAD DATA ERROR:", error);
-    throw error;
-  }
+  return {
+    ...res.data.note,
+    pdfUrl: res.data.downloadUrl,
+  };
 }

@@ -1,5 +1,5 @@
 import NoResults from "../ui/NoResults";
-import { View, ScrollView, ActivityIndicator } from "react-native";
+import { View, ScrollView, ActivityIndicator, Text } from "react-native";
 import { PageBanner } from "../ui/PageBanner";
 import { BatchCard } from "../Cards/Batch";
 import { useMyPurchasedBatches } from "../../lib/api/batch/batch.hook";
@@ -17,13 +17,16 @@ export default function Batches() {
         <PageBanner
           title="Batches"
           subtitle="View your enrolled and available batches"
-          backHref={'/profile'}
+          backHref={"/profile"}
         />
 
         <View className="px-6 gap-6 mb-[2.5rem] mt-[4rem]">
           {isLoadingPurchasedBatches ? (
-            <View className="py-20 items-center justify-center">
+            <View className="flex-1 items-center justify-center bg-white">
               <ActivityIndicator />
+              <Text className="mt-3 font-saansMedium text-gray-500">
+                Loading batches...
+              </Text>
             </View>
           ) : errorPurchasedBatches ? (
             <NoResults

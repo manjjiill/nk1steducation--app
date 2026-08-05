@@ -1,7 +1,6 @@
 import React, { useMemo } from "react";
 import { View, Text, Pressable } from "react-native";
 import { MaterialIcons } from "@expo/vector-icons";
-import AnimatedTick from "./AnimatedTick";
 
 type Props = {
   text: string;
@@ -69,7 +68,7 @@ const QuestionOption: React.FC<Props> = ({
             {variant === "wrong" ? (
               <MaterialIcons name="close" size={23} color="#fff" />
             ) : (
-              <AnimatedTick size={18} color="#fff" />
+              <MaterialIcons name="check" size={20} color="#fff" />
             )}
           </View>
         )}

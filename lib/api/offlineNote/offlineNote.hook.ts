@@ -16,6 +16,7 @@ export function useMyOfflineNotes(enabled = true) {
     gcTime: 1000 * 60 * 30,
     retry: false,
     refetchOnWindowFocus: false,
+    networkMode: "offlineFirst", // <-- Forces execution without internet
   });
 
   return {

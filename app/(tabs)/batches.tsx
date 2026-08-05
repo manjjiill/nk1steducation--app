@@ -3,6 +3,7 @@ import { View, ScrollView, ActivityIndicator } from "react-native";
 import { PageBanner } from "../../components/ui/PageBanner";
 import { BatchCard } from "../../components/Cards/Batch";
 import { useBatches } from "../../lib/api/batch/batch.hook";
+import { PullToRefresh } from "@/components/ui/PullToRefresh";
 
 function getBatchCourse(batchCourse: unknown) {
   if (
@@ -29,13 +30,17 @@ export default function Batches() {
   const query =
     "?fields=title,slug,course,startDate,endDate,lectureMode,thumbnail,actualPrice,offerPrice";
 
-  const { batches, isLoadingBatches } = useBatches(query);
+  const { batches, isLoadingBatches, refetchBatches } = useBatches(query);
+
+  const handleRefresh = async () => {
+    await refetchBatches?.();
+  };
 
   return (
     <View className="bg-white flex-1">
-      <ScrollView
-        showsVerticalScrollIndicator={false}
-        contentContainerClassName="pb-10"
+      <PullToRefresh
+        onRefresh={handleRefresh}
+        contentContainerClassName="pb-10 flex-grow"
       >
         <PageBanner
           title="Batches"
@@ -67,7 +72,7 @@ export default function Batches() {
             ))}
           </View>
         )}
-      </ScrollView>
+      </PullToRefresh>
     </View>
   );
 }

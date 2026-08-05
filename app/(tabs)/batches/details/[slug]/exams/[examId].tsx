@@ -8,7 +8,6 @@ import {
   Text,
   ActivityIndicator,
   Pressable,
-  Alert,
 } from "react-native";
 import { PageBanner } from "../../../../../../components/ui/PageBanner";
 import { router, useLocalSearchParams } from "expo-router";
@@ -18,7 +17,6 @@ import { Button } from "../../../../../../components/ui/Button";
 import { formatDateTime, formatDuration } from "../../../../../../utils";
 import { formatExamTimer, getExamRemainingSeconds } from "@/utils/examTimer";
 import { SafeAreaView } from "react-native-safe-area-context";
-import { ConfirmationModal } from "@/components/ui/ConfirmationModal";
 
 export type StickyNavigatorConfig = {
   visible: boolean;
@@ -41,19 +39,19 @@ export default function ViewExam() {
   const [scrollY, setScrollY] = useState(0);
   const [remainingSeconds, setRemainingSeconds] = useState(0);
 
-  const [isSubmitModalVisible, setIsSubmitModalVisible] = useState(false);
-
   const [stickyConfig, setStickyConfig] =
     useState<StickyNavigatorConfig | null>(null);
 
   const { exam, isLoadingExam } = usePublicBatchExam(batchSlug, selectedExamId);
 
+  const hasDuration =
+    typeof exam?.durationMinutes === "number" && exam.durationMinutes > 0;
+
   useEffect(() => {
-    if (!exam) return;
+    if (!exam || !hasDuration) return;
 
     setRemainingSeconds(
       getExamRemainingSeconds({
-        endAt: exam.endAt,
         durationMinutes: exam.durationMinutes,
       }),
     );
@@ -63,7 +61,7 @@ export default function ViewExam() {
     }, 1000);
 
     return () => clearInterval(interval);
-  }, [exam]);
+  }, [exam, hasDuration]);
 
   const handleStickyConfigChange = useCallback(
     (config: StickyNavigatorConfig | null) => {
@@ -213,18 +211,24 @@ export default function ViewExam() {
 
             {stickyConfig.showExamActions ? (
               <View className="flex-row items-center justify-between pt-4 pb-4 border-t border-black/10">
-                <View className="rounded-full bg-red-50 px-4 py-2">
-                  <Text className="font-saansSemiBold text-sm text-red-600">
-                    {formatExamTimer(remainingSeconds)}
-                  </Text>
-                </View>
+                {hasDuration && (
+                  <View className="rounded-full bg-red-50 px-4 py-2">
+                    <Text className="font-saansSemiBold text-sm text-red-600">
+                      {formatExamTimer(remainingSeconds)}
+                    </Text>
+                  </View>
+                )}
 
                 <Pressable
-                  onPress={() => setIsSubmitModalVisible(true)}
-                  className="rounded-full bg-light-primary px-5 py-2"
+                  onPress={() => {
+                    submitExamRef.current?.();
+                  }}
+                  className={`rounded-full bg-light-primary px-5 py-2 ${!hasDuration && "w-full"}`}
                 >
-                  <Text className="font-saansSemiBold text-sm uppercase tracking-tight text-white">
-                    Submit
+                  <Text
+                    className={`font-saansSemiBold text-sm uppercase tracking-tight text-white ${!hasDuration && "text-center"}`}
+                  >
+                    Submit Exam
                   </Text>
                 </Pressable>
               </View>
@@ -232,18 +236,6 @@ export default function ViewExam() {
           </View>
         </SafeAreaView>
       ) : null}
-
-      <ConfirmationModal
-        visible={isSubmitModalVisible}
-        title="Submit exam?"
-        description="Are you sure you want to submit your exam?"
-        confirmText="Submit"
-        onConfirm={() => {
-          setIsSubmitModalVisible(false);
-          submitExamRef.current?.();
-        }}
-        onClose={() => setIsSubmitModalVisible(false)}
-      />
     </View>
   );
 }

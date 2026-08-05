@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from "react";
+import React, { useCallback, useMemo, useState } from "react";
 import { ActivityIndicator, ScrollView, View } from "react-native";
 import { PageBanner } from "../../ui/PageBanner";
 import NoResults from "../../ui/NoResults";
@@ -6,7 +6,7 @@ import RecordedVideoAccordion, {
   RecordedVideoSubjectSection,
 } from "./RecordedVideoAccordion";
 import RecordedVideosAllView from "./RecordedVideosAllView";
-import { useLocalSearchParams } from "expo-router";
+import { useFocusEffect, useLocalSearchParams } from "expo-router";
 import { useBatchContent } from "../../../lib/api/batch/batch.hook";
 import { RecordedClass } from "../../../lib/api/batch/batch.type";
 
@@ -20,6 +20,16 @@ const RecordedVideos = () => {
 
   const [selectedSubject, setSelectedSubject] =
     useState<RecordedVideoSubjectSection | null>(null);
+  const [openAccordionId, setOpenAccordionId] = useState<string | null>(null);
+
+  useFocusEffect(
+    useCallback(() => {
+      return () => {
+        setOpenAccordionId(null);
+        setSelectedSubject(null);
+      };
+    }, []),
+  );
 
   const recordedVideos: RecordedVideoSubjectSection[] = useMemo(() => {
     if (!batchContent?.recordedClasses) return [];
@@ -72,7 +82,13 @@ const RecordedVideos = () => {
               <RecordedVideoAccordion
                 key={item.id}
                 item={item}
-                onOpenSheet={setSelectedSubject}
+                isOpen={openAccordionId === item.id}
+                onToggle={() =>
+                  setOpenAccordionId((current) =>
+                    current === item.id ? null : item.id,
+                  )
+                }
+                onOpenSheet={(subject) => setSelectedSubject(subject)}
               />
             ))}
           </View>
@@ -82,6 +98,13 @@ const RecordedVideos = () => {
               icon={require("../../../assets/icons/3d/recorded-videos.webp")}
               title="No results found"
               description="This batch doesn't have any recorded videos."
+              backButton
+              backHref={{
+                pathname: "/batches/details/[slug]",
+                params: {
+                  slug: batchSlug,
+                },
+              }}
             />
           </View>
         )}

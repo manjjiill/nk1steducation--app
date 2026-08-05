@@ -9,10 +9,23 @@
       "distribution": "internal"
     },
     "preview": {
-      "distribution": "internal"
+      "distribution": "internal",
+      "android": {
+        "buildType": "apk"
+      }
     },
     "production": {
-      "autoIncrement": true
+      "autoIncrement": true,
+      "env": {
+        "GRADLE_OPTS": "-Xmx8192m -XX:MaxMetaspaceSize=1024m",
+        "ORG_GRADLE_PROJECT_jvmargs": "-Xmx8192m"
+      }
+    },
+    "local-apk": {
+      "extends": "production",
+      "android": {
+        "buildType": "apk"
+      }
     }
   },
   "submit": {

@@ -99,12 +99,10 @@ const DiscussionPostForm = ({
   ]);
 
   const handleValidSubmit = async (values: DiscussionFormValues) => {
-    console.log("DISCUSSION FORM VALID VALUES:", values);
     await onSubmit(values);
   };
 
   const handleInvalidSubmit = (formErrors: typeof errors) => {
-    console.log("DISCUSSION FORM ERRORS:", formErrors);
 
     const firstError =
       formErrors.type?.message ||

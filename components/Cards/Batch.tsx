@@ -11,6 +11,7 @@ import { useCreatePurchase } from "../../lib/api/purchase/purchase.hook";
 import { router } from "expo-router";
 import { useQueryClient } from "@tanstack/react-query";
 import { FallbackImage } from "../ui/FallbackImage";
+import { openSafeLink } from "@/utils";
 
 interface Props {
   batch: Batch;
@@ -106,35 +107,21 @@ export function BatchCard({ batch, course, variant = "default" }: Props) {
 
       router.replace("/profile/batches" as any);
     } catch (error) {
-      console.log("FREE ENROLL ERROR:", error);
       showErrorToast(error, "Enrollment failed");
     }
   };
 
-  const handleBuyNow = async () => {
-    try {
-      const url = "https://www.nk1steducation.com/login";
-
-      const canOpen = await Linking.canOpenURL(url);
-
-      if (!canOpen) {
-        Toast.show({
-          type: "error",
-          text1: "Unable to open payment page",
-        });
-        return;
-      }
-
-      await Linking.openURL(url);
-    } catch (error) {
-      console.log("OPEN PAYMENT URL ERROR:", error);
-
+  const handleBuyNow = () => {
+    if (!batch?.slug) {
       Toast.show({
         type: "error",
-        text1: "Unable to open payment page",
-        text2: "Please try again.",
+        text1: "Invalid batch link",
       });
+      return;
     }
+
+    const url = `https://www.nk1steducation.com/batches/${batch.slug}`;
+    openSafeLink(url);
   };
 
   return (
@@ -160,7 +147,12 @@ export function BatchCard({ batch, course, variant = "default" }: Props) {
 
           <View className="w-full mt-4 flex flex-row items-center justify-between gap-[1.5rem]">
             <Pressable className="flex-1" onPress={goToBatchDetails}>
-              <H2 className="flex-1  text-black/80 text-[1.5rem] leading-[1.8rem] tracking-tighter font-editorialRegular">
+              <H2
+                style={{
+                  lineHeight: 30,
+                }}
+                className="flex-1 text-black/80 text-[1.5rem] tracking-tighter font-editorialRegular"
+              >
                 {batch.title}
               </H2>
             </Pressable>
@@ -228,12 +220,12 @@ export function BatchCard({ batch, course, variant = "default" }: Props) {
                         रु {displayPrice.toLocaleString()}
                       </Text>
 
-                      <Text className="text-base text-black/70 tracking-tighter line-through">
+                      <Text className="text-base !font-saansMedium text-black/65 tracking-tighter line-through">
                         रु {actualPrice.toLocaleString()}
                       </Text>
                     </View>
 
-                    <Text className="text-[12px] !font-saansRegular uppercase text-black/70 tracking-tight mt-1">
+                    <Text className="text-[10px] !font-saansMedium uppercase text-black/65 tracking-tight mt-1">
                       (for full batch)
                     </Text>
                   </>
@@ -281,7 +273,13 @@ export function BatchCard({ batch, course, variant = "default" }: Props) {
                   variant="blockPrimary"
                   title="Explore"
                   onPress={() =>
-                    router.push(`/batches/details/${batch.slug}` as any)
+                    router.push({
+                      pathname: "/batches/details/[slug]",
+                      params: {
+                        slug: batch.slug,
+                        from: "/profile/batches",
+                      },
+                    })
                   }
                   className="w-full"
                   textClassName="uppercase font-saansBold text-sm"
