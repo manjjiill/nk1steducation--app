@@ -1,5 +1,6 @@
 import { ActivityIndicator, Image, Pressable } from "react-native";
 import { P } from "../ui/Typography";
+import * as Localization from "expo-localization";
 
 type SocialButtonProps = {
   title?: string;
@@ -14,6 +15,13 @@ export function GoogleButton({
   disabled = false,
   loading = false,
 }: SocialButtonProps) {
+  const countryCode = Localization.getLocales()[0]?.regionCode;
+
+  // Hide button if user is not in Nepal
+  if (countryCode !== "NP") {
+    return null;
+  }
+
   const isDisabled = disabled || loading;
 
   return (
