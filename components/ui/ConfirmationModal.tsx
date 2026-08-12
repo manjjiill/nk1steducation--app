@@ -1,20 +1,26 @@
 import React from "react";
+
 import {
+  Keyboard,
+  KeyboardAvoidingView,
   Modal,
+  Platform,
   Pressable,
+  ScrollView,
   Text,
   View,
-  TouchableWithoutFeedback,
 } from "react-native";
+
 import { Ionicons } from "@expo/vector-icons";
 
 import { Button } from "./Button";
-import { H3, P } from "./Typography";
 
 type AppModalProps = {
   visible: boolean;
+
   title: string;
   description?: string;
+
   children?: React.ReactNode;
 
   confirmText?: string;
@@ -22,7 +28,8 @@ type AppModalProps = {
 
   onClose: () => void;
   onCancel?: () => void;
-  onConfirm?: () => void;
+
+  onConfirm?: (() => void) | (() => Promise<void>);
 
   confirmLoading?: boolean;
   confirmDisabled?: boolean;
@@ -50,7 +57,22 @@ export function ConfirmationModal({
 
   showFooter = true,
 }: AppModalProps) {
+  const handleClose = () => {
+    if (confirmLoading) {
+      return;
+    }
+
+    Keyboard.dismiss();
+    onClose();
+  };
+
   const handleCancel = () => {
+    if (cancelDisabled || confirmLoading) {
+      return;
+    }
+
+    Keyboard.dismiss();
+
     if (onCancel) {
       onCancel();
       return;
@@ -59,73 +81,130 @@ export function ConfirmationModal({
     onClose();
   };
 
+  const handleConfirm = () => {
+    if (confirmDisabled || confirmLoading || !onConfirm) {
+      return;
+    }
+
+    Keyboard.dismiss();
+
+    void onConfirm();
+  };
+
   return (
     <Modal
       visible={visible}
       transparent
-      animationType="fade"
       statusBarTranslucent
-      onRequestClose={onClose}
+      animationType="fade"
+      onRequestClose={handleClose}
     >
-      <TouchableWithoutFeedback onPress={onClose}>
-        <View className="flex-1 items-center justify-center bg-black/50 px-5">
-          <TouchableWithoutFeedback>
-            <View className="w-full rounded-2xl bg-white overflow-hidden">
-              {/* Header */}
-              <View className="flex-row items-center justify-between border-b border-black/10 px-5 py-4">
-                <H3 className="flex-1 pr-4 font-editorialMedium tracking-tighter text-xl">
-                  {title}
-                </H3>
+      <KeyboardAvoidingView
+        behavior={Platform.OS === "ios" ? "padding" : "height"}
+        keyboardVerticalOffset={0}
+        className="flex-1"
+      >
+        <View className="flex-1 items-center justify-center px-5 py-8">
+          {/* Backdrop */}
+          <Pressable
+            accessibilityLabel="Close modal"
+            onPress={handleClose}
+            className="absolute inset-0 bg-black/50"
+          />
 
-                <Pressable
-                  onPress={onClose}
-                  className="h-9 w-9 items-center justify-center rounded-full bg-black/5"
-                >
-                  <Ionicons name="close" size={18} color="#111" />
-                </Pressable>
-              </View>
+          {/* Modal */}
+          <View
+            style={{
+              width: "100%",
+              maxWidth: 520,
+              maxHeight: "92%",
+              flexShrink: 1,
+            }}
+            className="overflow-hidden rounded-3xl bg-white"
+          >
+            {/* Header */}
+            <View className="shrink-0 flex-row items-center border-b border-black/10 px-5 py-4">
+              <Text
+                numberOfLines={2}
+                className="flex-1 pr-3 font-editorialMedium text-[1.3rem] leading-7 tracking-tight text-black/90"
+              >
+                {title}
+              </Text>
 
-              <View className="px-5 py-5">
-                {description ? (
-                  <P className="text-base leading-6 text-black/80">
-                    {description}
-                  </P>
-                ) : null}
-
-                {children ? (
-                  <View className={description ? "mt-4" : ""}>{children}</View>
-                ) : null}
-              </View>
-
-              {showFooter ? (
-                <View className="flex-row gap-3 mt-2.5 px-3 py-3">
-                  <View className="flex-1">
-                    <Button
-                      title={cancelText}
-                      variant="outline"
-                      disabled={cancelDisabled || confirmLoading}
-                      onPress={handleCancel}
-                      className="w-full"
-                      textClassName="uppercase !text-[.8rem] !tracking-tight"
-                    />
-                  </View>
-
-                  <View className="flex-1">
-                    <Button
-                      title={confirmLoading ? "Please wait..." : confirmText}
-                      variant="blockPrimary"
-                      disabled={confirmDisabled || confirmLoading}
-                      onPress={onConfirm}
-                      className="w-full"
-                      textClassName="uppercase !text-[.8rem] !tracking-tight"
-                    />
-                  </View>
-                </View>
-              ) : null}
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel="Close modal"
+                disabled={confirmLoading}
+                onPress={handleClose}
+                className="h-9 w-9 shrink-0 items-center justify-center rounded-full bg-black/5"
+                style={({ pressed }) => ({
+                  opacity: pressed || confirmLoading ? 0.6 : 1,
+                })}
+              >
+                <Ionicons name="close" size={18} color="#111111" />
+              </Pressable>
             </View>
-          </TouchableWithoutFeedback>
+
+            {/* Scrollable body */}
+            <ScrollView
+              keyboardShouldPersistTaps="handled"
+              keyboardDismissMode={
+                Platform.OS === "ios" ? "interactive" : "on-drag"
+              }
+              automaticallyAdjustKeyboardInsets={Platform.OS === "ios"}
+              showsVerticalScrollIndicator={false}
+              bounces={false}
+              nestedScrollEnabled
+              style={{
+                flexGrow: 0,
+                flexShrink: 1,
+              }}
+              contentContainerStyle={{
+                paddingHorizontal: 20,
+                paddingTop: 20,
+                paddingBottom: 24,
+              }}
+            >
+              {description ? (
+                <Text className="font-saansRegular text-base leading-6 text-black/70">
+                  {description}
+                </Text>
+              ) : null}
+
+              {children ? (
+                <View className={description ? "mt-5" : ""}>{children}</View>
+              ) : null}
+            </ScrollView>
+
+            {/* Footer */}
+            {showFooter ? (
+              <View className="shrink-0 flex-row gap-3 border-t border-black/10 bg-white px-3 py-3">
+                <View className="flex-1">
+                  <Button
+                    title={cancelText}
+                    variant="outline"
+                    disabled={cancelDisabled || confirmLoading}
+                    onPress={handleCancel}
+                    className="w-full"
+                    textClassName="uppercase !text-[.8rem] !tracking-tight"
+                  />
+                </View>
+
+                <View className="flex-1">
+                  <Button
+                    title={confirmLoading ? "Please wait..." : confirmText}
+                    variant="blockPrimary"
+                    disabled={confirmDisabled || confirmLoading}
+                    onPress={handleConfirm}
+                    className="w-full"
+                    textClassName="uppercase !text-[.8rem] !tracking-tight"
+                  />
+                </View>
+              </View>
+            ) : null}
+          </View>
         </View>
-      </TouchableWithoutFeedback>
+      </KeyboardAvoidingView>
     </Modal>
   );
 }

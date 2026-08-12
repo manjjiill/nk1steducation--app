@@ -1,15 +1,10 @@
 import { Batch } from "../batch/batch.type";
+import { Category } from "../category/category.type";
 
 export type CourseListItem = {
   _id: string;
   name: string;
   slug: string;
-};
-
-export type CourseSubject = {
-  _id: string;
-  name: string;
-  course?: string;
 };
 
 export type CourseDetail = {
@@ -18,14 +13,17 @@ export type CourseDetail = {
   slug: string;
   title: string;
   description: string;
+
   category: string | null;
-  subjects: CourseSubject[];
+
+  subjects: Category[];
   batches: Batch[];
 };
 
 export type CoursesResponse = {
   status: "success" | "fail";
   dataCount: number;
+
   data: {
     courses: CourseListItem[];
   };
@@ -33,6 +31,7 @@ export type CoursesResponse = {
 
 export type CourseDetailResponse = {
   status: "success" | "fail";
+
   data: {
     course: CourseDetail;
   };
@@ -43,12 +42,17 @@ export type PublicCourse = {
   name: string;
   slug: string;
   title: string;
-  category: string;
+  description?: string;
+
+  category: string | null;
+
+  subjects: Category[];
   batches: Batch[];
 };
 
 export type CoursePublicResponse = {
   status: "success" | "fail";
+
   data: {
     course: PublicCourse | null;
   };

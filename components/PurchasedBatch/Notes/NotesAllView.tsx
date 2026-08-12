@@ -1,38 +1,44 @@
 import React from "react";
+
 import BottomSheet from "../../ui/BottomSheet";
-import { ScrollView, Text, View, Pressable } from "react-native";
-import { MaterialIcons } from "@expo/vector-icons";
 import NoteCard from "./Card";
-import { Note } from "../../../lib/api/batch/batch.type";
+
+import { ScrollView, Text, View } from "react-native";
+
+import { MaterialIcons } from "@expo/vector-icons";
+
 import { useRouter } from "expo-router";
+
+import type { Note } from "../../../lib/api/note/note.type";
 
 type Props = {
   visible: boolean;
+
   onClose: () => void;
+
   title: string;
+
   items: Note[] | null;
+
   icon?: keyof typeof MaterialIcons.glyphMap;
 };
 
-const NotesAllView: React.FC<Props> = ({
-  visible,
-  onClose,
-  title,
-  items,
-  icon = "description",
-}) => {
+const NotesAllView: React.FC<Props> = ({ visible, onClose, title, items }) => {
   const router = useRouter();
 
-  if (!items?.length) return null;
+  if (!items?.length) {
+    return null;
+  }
 
-  const openPdf = (note: Note) => {
+  const openPdf = (note: Note, pdfUrl: string) => {
     onClose();
 
     router.push({
       pathname: "/pdf-viewer",
+
       params: {
         title: note.title,
-        pdfUrl: note.pdfUrl,
+        pdfUrl,
       },
     });
   };
@@ -45,7 +51,7 @@ const NotesAllView: React.FC<Props> = ({
         </Text>
 
         <Text className="mt-2 text-base font-saansMedium text-gray-500">
-          {items.length} items available
+          {items.length} {items.length === 1 ? "note" : "notes"} available
         </Text>
       </View>
 

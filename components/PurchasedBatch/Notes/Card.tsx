@@ -1,7 +1,6 @@
 import React, { useRef, useState } from "react";
 import { ActivityIndicator, Pressable, Text, View } from "react-native";
 import { MaterialIcons } from "@expo/vector-icons";
-import { Note } from "../../../lib/api/batch/batch.type";
 import {
   deleteOfflineNoteSecurely,
   saveEncryptedOfflineNote,
@@ -18,6 +17,7 @@ import {
 } from "../../../lib/api/note/note.hook";
 import Toast from "react-native-toast-message";
 import { showErrorToast } from "../../../utils/showErrorToast";
+import { Note } from "@/lib/api/note/note.type";
 
 type Props = {
   note: Note;
@@ -52,6 +52,31 @@ const NoteCard: React.FC<Props> = ({ note, onView }) => {
 
   const isCardDisabled = isOfflineLoading || isViewLoading;
 
+  // const handleOfflinePress = async () => {
+  //   try {
+  //     setIsDownloadingPdf(true);
+
+  //     if (isSavedOffline) {
+  //       await deleteOfflineNoteSecurely(note._id);
+  //       await removeOffline(note._id);
+  //       Toast.show({ type: "success", text1: "Removed offline" });
+  //       return;
+  //     }
+
+  //     const downloadableNote = await getDownloadData(note._id);
+
+  //     if (!downloadableNote?.pdfUrl) throw new Error("PDF URL not found");
+
+  //     await saveEncryptedOfflineNote(downloadableNote);
+  //     await saveOffline(note._id);
+  //     Toast.show({ type: "success", text1: "Saved offline" });
+  //   } catch (error) {
+  //     showErrorToast(error, "Offline action failed");
+  //   } finally {
+  //     setIsDownloadingPdf(false);
+  //   }
+  // };
+
   const handleOfflinePress = async () => {
     try {
       setIsDownloadingPdf(true);
@@ -59,18 +84,43 @@ const NoteCard: React.FC<Props> = ({ note, onView }) => {
       if (isSavedOffline) {
         await deleteOfflineNoteSecurely(note._id);
         await removeOffline(note._id);
-        Toast.show({ type: "success", text1: "Removed offline" });
+
+        Toast.show({
+          type: "success",
+          text1: "Removed offline",
+        });
+
         return;
       }
 
+      console.log("Downloading note:", {
+        noteId: note._id,
+        note,
+      });
+
       const downloadableNote = await getDownloadData(note._id);
 
-      if (!downloadableNote?.pdfUrl) throw new Error("PDF URL not found");
+      console.log("OFFLINE DOWNLOAD DATA:", downloadableNote);
+
+      if (!downloadableNote?.pdfUrl) {
+        throw new Error("PDF URL not returned from offline download API");
+      }
 
       await saveEncryptedOfflineNote(downloadableNote);
+
+      console.log("Encrypted PDF saved locally");
+
       await saveOffline(note._id);
-      Toast.show({ type: "success", text1: "Saved offline" });
+
+      console.log("Offline note registered on backend");
+
+      Toast.show({
+        type: "success",
+        text1: "Saved offline",
+      });
     } catch (error) {
+      console.error("OFFLINE NOTE ERROR:", error);
+
       showErrorToast(error, "Offline action failed");
     } finally {
       setIsDownloadingPdf(false);
@@ -81,12 +131,17 @@ const NoteCard: React.FC<Props> = ({ note, onView }) => {
     try {
       setIsFetchingView(true);
 
-      const pdfUrl = await notePdfUrlMutation.mutateAsync({ noteId: note._id });
+      const pdfUrl = await notePdfUrlMutation.mutateAsync({
+        noteId: note._id,
+      });
 
       if (!hasTrackedViewRef.current) {
         hasTrackedViewRef.current = true;
+
         try {
-          await trackNoteViewMutation.mutateAsync({ noteId: note._id });
+          await trackNoteViewMutation.mutateAsync({
+            noteId: note._id,
+          });
         } catch {
           hasTrackedViewRef.current = false;
         }

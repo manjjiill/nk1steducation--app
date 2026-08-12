@@ -1,5 +1,10 @@
 import { apiFetch } from "../client";
-import type { NotePdfUrlResponse, TrackNoteViewResponse } from "./note.type";
+import type {
+  Note,
+  NotePdfUrlResponse,
+  NotesResponse,
+  TrackNoteViewResponse,
+} from "./note.type";
 
 // Track note view
 export async function trackNoteView(noteId: string) {
@@ -36,10 +41,29 @@ export async function getNotePdfUrl(noteId: string): Promise<string> {
     },
   );
 
-
   if (response.status !== "success" || !response.data) {
     throw new Error("Failed to fetch note PDF URL"); // <-- Fixed
   }
 
   return response.data.pdfUrl;
+}
+
+export async function getSubjectNotes(subjectId: string): Promise<Note[]> {
+  try {
+    const response = await apiFetch<NotesResponse>(
+      `/v1/notes?subject=${subjectId}`,
+      {
+        method: "GET",
+        optionalAuth: true,
+      },
+    );
+
+    if (response.status !== "success") {
+      return [];
+    }
+
+    return response.data?.notes ?? [];
+  } catch {
+    return [];
+  }
 }

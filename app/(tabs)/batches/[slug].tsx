@@ -198,6 +198,13 @@ export default function BatchDetails() {
         </PageBanner>
 
         <View className="mt-[2.5rem] mb-[2.5rem] w-[90%] self-center gap-y-6">
+          {videoId ? (
+            <ContentCard title="Introduction Video">
+              <YoutubePlayer height={200} videoId={videoId} />
+            </ContentCard>
+          ) : null}
+
+          
           {hasMeaningfulHtml(batch?.description) && (
             <ContentCard title="Batch Overview">
               <RichText
@@ -205,12 +212,6 @@ export default function BatchDetails() {
               />
             </ContentCard>
           )}
-
-          {videoId ? (
-            <ContentCard title="Introduction Video">
-              <YoutubePlayer height={200} videoId={videoId} />
-            </ContentCard>
-          ) : null}
         </View>
       </PullToRefresh>
     </View>

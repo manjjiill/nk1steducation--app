@@ -33,16 +33,17 @@ export function PullToRefresh({
       contentContainerClassName={contentContainerClassName}
       contentContainerStyle={contentContainerStyle}
       showsVerticalScrollIndicator={false}
-      alwaysBounceVertical
       bounces
-      overScrollMode="always"
+      alwaysBounceVertical
+      keyboardShouldPersistTaps="always"
+      // Important: let children such as FlatList/Pressable
+      // handle their own touch gestures.
+      disableScrollViewPanResponder
       refreshControl={
         <RefreshControl
           refreshing={refreshing}
           onRefresh={handleRefresh}
           tintColor="#6C63FF"
-          colors={["#6C63FF", "#00C2FF"]}
-          progressBackgroundColor="#ffffff"
         />
       }
     >

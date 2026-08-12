@@ -1,18 +1,19 @@
 "use client";
 
+import React, { useCallback, useEffect, useRef, useState } from "react";
+import { Animated, Dimensions, View } from "react-native";
+import {
+  Directions,
+  FlingGestureHandler,
+  State,
+} from "react-native-gesture-handler";
+import { useRouter } from "expo-router";
+
 import { Button } from "@/components/ui/Button";
 import { H2, P } from "@/components/ui/Typography";
 import { useAuth } from "@/lib/api/auth/auth.hook";
-import { useRouter } from "expo-router";
-import React, { useRef, useEffect, useCallback } from "react";
-import {
-  View,
-  FlatList,
-  Dimensions,
-  NativeSyntheticEvent,
-  NativeScrollEvent,
-} from "react-native";
-import Card, { CARD_GAP } from "./Card";
+
+import Card from "./Card";
 
 export type YouTubeChannel = {
   name: string;
@@ -48,143 +49,171 @@ const channels: YouTubeChannel[] = [
   },
 ];
 
-const MULTIPLIER = 3;
-const infiniteData = Array(MULTIPLIER).fill(channels).flat();
-
-const SCREEN_WIDTH = Dimensions.get("window").width;
-const SIDE_PADDING = 24;
-
-const CARD_WIDTH = (SCREEN_WIDTH - SIDE_PADDING * 2 - CARD_GAP) / 1.75;
-
-const ITEM_SIZE = CARD_WIDTH + CARD_GAP;
-
-const AUTO_SCROLL_SPEED = 0.6; // pixels per frame
-
-function useAutoScroll(
-  listRef: React.RefObject<FlatList<YouTubeChannel> | null>,
-) {
-  const offsetX = useRef(0);
-  const frameRef = useRef<number | null>(null);
-  const lastFrameTime = useRef(0);
-  const isPaused = useRef(false);
-
-  const totalOneSet = channels.length * ITEM_SIZE;
-
-  const stop = useCallback(() => {
-    isPaused.current = true;
-    if (frameRef.current) {
-      cancelAnimationFrame(frameRef.current);
-      frameRef.current = null;
-    }
-  }, []);
-
-  const animate = useCallback(
-    (timestamp: number) => {
-      if (isPaused.current) return;
-
-      if (!lastFrameTime.current) {
-        lastFrameTime.current = timestamp;
-      }
-
-      const delta = timestamp - lastFrameTime.current;
-      lastFrameTime.current = timestamp;
-
-      offsetX.current += AUTO_SCROLL_SPEED * (delta / 16.67);
-
-      // FIX: Handle the infinite loop reset synchronously here
-      if (offsetX.current >= totalOneSet * 2) {
-        offsetX.current -= totalOneSet;
-      }
-
-      listRef.current?.scrollToOffset({
-        offset: offsetX.current,
-        animated: false,
-      });
-
-      frameRef.current = requestAnimationFrame(animate);
-    },
-    [listRef, totalOneSet],
-  );
-
-  const start = useCallback(() => {
-    if (frameRef.current) return;
-    isPaused.current = false;
-    lastFrameTime.current = 0;
-    frameRef.current = requestAnimationFrame(animate);
-  }, [animate]);
-
-  const onScroll = useCallback((e: NativeSyntheticEvent<NativeScrollEvent>) => {
-    // FIX: Only sync the offset when the user is actively dragging (paused)
-    // Otherwise, this fights with the animate loop and causes jitter.
-    if (isPaused.current) {
-      offsetX.current = e.nativeEvent.contentOffset.x;
-    }
-  }, []);
-
-  useEffect(() => {
-    start();
-    return () => stop();
-  }, [start, stop]);
-
-  return {
-    onScroll,
-    pauseScroll: stop,
-    resumeScroll: start,
-  };
-}
+const { width } = Dimensions.get("window");
+const BOX_WIDTH = width;
+const ITEM_WIDTH = width * 0.7;
+const ITEM_HEIGHT = ITEM_WIDTH * 0.9;
+const BOX_HEIGHT = ITEM_HEIGHT + 40;
 
 export function YouTubeChannelSlider() {
   const { user } = useAuth();
   const router = useRouter();
 
-  const listRef = useRef<FlatList<YouTubeChannel>>(null);
+  const [index, setIndex] = useState(0);
 
-  const { onScroll, pauseScroll, resumeScroll } = useAutoScroll(listRef);
+  const scrollXIndex = useRef(new Animated.Value(0)).current;
+  const scrollXAnimated = useRef(new Animated.Value(0)).current;
+
+  const setActiveIndex = useCallback(
+    (activeIndex: number) => {
+      scrollXIndex.setValue(activeIndex);
+      setIndex(activeIndex);
+    },
+    [scrollXIndex],
+  );
+
+  const next = useCallback(() => {
+    if (index >= channels.length - 1) {
+      setActiveIndex(0);
+      return;
+    }
+
+    setActiveIndex(index + 1);
+  }, [index, setActiveIndex]);
+
+  const prev = useCallback(() => {
+    if (index <= 0) {
+      setActiveIndex(channels.length - 1);
+      return;
+    }
+
+    setActiveIndex(index - 1);
+  }, [index, setActiveIndex]);
+
+  useEffect(() => {
+    Animated.spring(scrollXAnimated, {
+      toValue: scrollXIndex,
+      useNativeDriver: true,
+      stiffness: 120,
+      damping: 18,
+      mass: 1,
+    }).start();
+  }, [index, scrollXAnimated, scrollXIndex]);
+
+  // Auto change every 3 seconds
+  useEffect(() => {
+    const interval = setInterval(() => {
+      next();
+    }, 3000);
+
+    return () => clearInterval(interval);
+  }, [next]);
 
   return (
-    <View className="bg-white pt-20 pb-14 border-b border-black/[.025]">
-      <View className="mx-auto w-[85%] mb-6">
-        <View className="items-center mb-8">
-          <H2 className="text-center font-editorialRegular">
-            Join The NK Family, Today!
-          </H2>
+    <View className="w-full items-center">
+      {/* HEADER */}
+      <View className="w-full px-5 mb-6 items-center">
+        <H2 className="text-center font-editorialRegular">Join The NK Family, Today!</H2>
 
-          <P className="mt-3 text-center text-black/70">
-            Explore our 10+ YouTube Channels and subscribe to get access to
-            quality education for free.
-          </P>
-        </View>
+        <P className="mt-3 text-center text-black/70">
+          Explore our 10+ YouTube Channels and subscribe to get access to
+          quality education for free.
+        </P>
       </View>
 
-      <FlatList
-        ref={listRef}
-        data={infiniteData}
-        horizontal
-        showsHorizontalScrollIndicator={false}
-        keyExtractor={(_, index) => index.toString()}
-        scrollEventThrottle={16}
-        onScroll={onScroll}
-        onTouchStart={pauseScroll}
-        onTouchEnd={resumeScroll}
-        onMomentumScrollEnd={resumeScroll}
-        removeClippedSubviews={false}
-        windowSize={5}
-        contentContainerStyle={{
-          paddingHorizontal: SIDE_PADDING,
-          paddingVertical: 12,
+      {/* SLIDER */}
+      <FlingGestureHandler
+        direction={Directions.LEFT}
+        onHandlerStateChange={(event) => {
+          if (event.nativeEvent.state === State.END) {
+            next();
+          }
         }}
-        getItemLayout={(_, index) => ({
-          length: ITEM_SIZE,
-          offset: ITEM_SIZE * index,
-          index,
-        })}
-        renderItem={({ item }) => <Card channel={item} />}
-      />
+      >
+        <FlingGestureHandler
+          direction={Directions.RIGHT}
+          onHandlerStateChange={(event) => {
+            if (event.nativeEvent.state === State.END) {
+              prev();
+            }
+          }}
+        >
+          <View
+            style={{
+              width: "100%",
+              alignItems: "center",
+              justifyContent: "center",
+            }}
+          >
+            <View
+              style={{
+                width: BOX_WIDTH,
+                height: BOX_HEIGHT,
+                position: "relative",
+              }}
+            >
+              {channels.map((item, itemIndex) => {
+                const inputRange = [itemIndex - 1, itemIndex, itemIndex + 1];
 
-      <View className="w-[85%] mx-auto items-center pt-[2.5rem] mb-[5rem]">
+                const translateX = scrollXAnimated.interpolate({
+                  inputRange,
+                  outputRange: [50, 0, -50],
+                });
+
+                const translateY = scrollXAnimated.interpolate({
+                  inputRange,
+                  outputRange: [14, 0, 14],
+                });
+
+                const scale = scrollXAnimated.interpolate({
+                  inputRange,
+                  outputRange: [0.9, 1, 0.9],
+                });
+
+                const opacity = scrollXAnimated.interpolate({
+                  inputRange,
+                  outputRange: [0.35, 1, 0.35],
+                });
+
+                return (
+                  <Animated.View
+                    key={item.name}
+                    style={{
+                      position: "absolute",
+
+                      width: ITEM_WIDTH,
+                      height: ITEM_HEIGHT,
+
+                      // This centers the 70% card
+                      left: (BOX_WIDTH - ITEM_WIDTH) / 2,
+                      top: (BOX_HEIGHT - ITEM_HEIGHT) / 2,
+
+                      alignItems: "center",
+                      justifyContent: "center",
+
+                      opacity,
+
+                      zIndex: channels.length - Math.abs(index - itemIndex),
+
+                      transform: [{ translateX }, { translateY }, { scale }],
+                    }}
+                  >
+                    <View className="w-full h-full">
+                      <Card channel={item} />
+                    </View>
+                  </Animated.View>
+                );
+              })}
+            </View>
+          </View>
+        </FlingGestureHandler>
+      </FlingGestureHandler>
+
+      {/* CTA */}
+      <View className="w-full px-5 mt-8 mb-[5rem]">
         <Button
           title={user ? "Explore Courses" : "Get Started"}
-          className="px-8"
+          className="w-full"
           onPress={() => router.push(user ? "/courses" : "/register")}
         />
       </View>

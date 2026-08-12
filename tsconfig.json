@@ -18,5 +18,5 @@
     "**/*.tsx",
     "**/*.d.ts",
     "nativewind-env.d.ts"
-  ]
+, "components/AnimatedSplash"  ]
 }

@@ -1,5 +1,13 @@
 import Toast from "react-native-toast-message";
-import { View, Pressable, ActivityIndicator, Text } from "react-native";
+import {
+  View,
+  Pressable,
+  ActivityIndicator,
+  Text,
+  Share,
+  Platform,
+  Linking,
+} from "react-native";
 import { useState } from "react";
 import { PageBanner } from "../../components/ui/PageBanner";
 import { H1, H2, P } from "../../components/ui/Typography";
@@ -12,20 +20,67 @@ import { ConfirmationModal } from "../../components/ui/ConfirmationModal";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { PullToRefresh } from "@/components/ui/PullToRefresh";
 
-const menus = [
-  { label: "Personal", icon: "person-outline", href: "/profile/personal" },
+type MenuItem =
+  | {
+      label: string;
+      icon: string;
+      href: string;
+      action?: never;
+    }
+  | {
+      label: string;
+      icon: string;
+      action: "share" | "rate";
+      href?: never;
+    };
+
+const menus: MenuItem[] = [
+  {
+    label: "Personal",
+    icon: "person-outline",
+    href: "/profile/personal",
+  },
   {
     label: "Saved Notes",
     icon: "bookmark-outline",
     href: "/profile/saved-notes",
   },
-  { label: "Your Batches", icon: "people-outline", href: "/profile/batches" },
-  { label: "Account", icon: "settings-outline", href: "/profile/account" },
-  { label: "Help", icon: "help-circle-outline", href: "/profile/help" },
+  {
+    label: "Your Batches",
+    icon: "people-outline",
+    href: "/profile/batches",
+  },
+  {
+    label: "Account",
+    icon: "settings-outline",
+    href: "/profile/account",
+  },
+  {
+    label: "Help",
+    icon: "help-circle-outline",
+    href: "/profile/help",
+  },
+  {
+    label: "Share App",
+    icon: "share-social-outline",
+    action: "share",
+  },
+  {
+    label: "Rate Us",
+    icon: "star-outline",
+    action: "rate",
+  },
 ];
 
 export default function ProfileScreen() {
   const insets = useSafeAreaInsets();
+
+  const ANDROID_PACKAGE_NAME = "com.nk1steducation.app";
+  const IOS_APP_ID = "YOUR_APP_STORE_ID";
+  const ANDROID_STORE_URL = `https://play.google.com/store/apps/details?id=${ANDROID_PACKAGE_NAME}`;
+  const IOS_STORE_URL = `https://apps.apple.com/app/id${IOS_APP_ID}`;
+  const ANDROID_MARKET_URL = `market://details?id=${ANDROID_PACKAGE_NAME}`;
+  const IOS_REVIEW_URL = `itms-apps://itunes.apple.com/app/id${IOS_APP_ID}?action=write-review`;
 
   const {
     user,
@@ -58,6 +113,78 @@ export default function ProfileScreen() {
       router.replace("/(auth)/auth");
     } catch (error) {
       showErrorToast(error, "Logout failed");
+    }
+  };
+
+  const handleShareApp = async () => {
+    try {
+      const storeUrl =
+        Platform.OS === "ios" ? IOS_STORE_URL : ANDROID_STORE_URL;
+
+      await Share.share({
+        title: "NK Education",
+        message: `Learn with NK Education — live classes, recorded lessons, notes and more.\n\n${storeUrl}`,
+        ...(Platform.OS === "ios" && {
+          url: storeUrl,
+        }),
+      });
+    } catch (error) {
+      showErrorToast(error, "Unable to share app");
+    }
+  };
+
+  const handleRateApp = async () => {
+    try {
+      if (Platform.OS === "android") {
+        const canOpenMarket = await Linking.canOpenURL(ANDROID_MARKET_URL);
+
+        if (canOpenMarket) {
+          await Linking.openURL(ANDROID_MARKET_URL);
+        } else {
+          await Linking.openURL(ANDROID_STORE_URL);
+        }
+
+        return;
+      }
+
+      if (Platform.OS === "ios") {
+        if (!IOS_APP_ID || IOS_APP_ID === "YOUR_APP_STORE_ID") {
+          Toast.show({
+            type: "info",
+            text1: "Coming soon",
+            text2:
+              "Rating will be available when the app is published on the App Store.",
+          });
+
+          return;
+        }
+
+        const canOpenReview = await Linking.canOpenURL(IOS_REVIEW_URL);
+
+        if (canOpenReview) {
+          await Linking.openURL(IOS_REVIEW_URL);
+        } else {
+          await Linking.openURL(IOS_STORE_URL);
+        }
+      }
+    } catch (error) {
+      showErrorToast(error, "Unable to open app store");
+    }
+  };
+
+  const handleMenuPress = async (item: MenuItem) => {
+    if (item.action === "share") {
+      await handleShareApp();
+      return;
+    }
+
+    if (item.action === "rate") {
+      await handleRateApp();
+      return;
+    }
+
+    if (item.href) {
+      router.push(item.href as any);
     }
   };
 
@@ -115,7 +242,7 @@ export default function ProfileScreen() {
 
               return (
                 <Pressable
-                  onPress={() => router.push(item.href as any)}
+                  onPress={() => handleMenuPress(item)}
                   key={index}
                   className={`flex-row items-center justify-between px-4 pl-5 py-5 ${
                     !isLast ? "border-b border-black/5" : ""

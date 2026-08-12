@@ -6,6 +6,7 @@ import {
   State,
 } from "react-native-gesture-handler";
 import TestimonialCard from "./Card";
+import { ArrowLeft, ArrowRight } from "lucide-react-native";
 
 const { width } = Dimensions.get("screen");
 
@@ -183,18 +184,14 @@ export default function Slider() {
               onPress={prev}
               className="w-16 h-16 rounded-xl bg-light-primary/10 items-center justify-center"
             >
-              <Text className="text-[2.5rem] translate-y-[-.35rem] font-bold text-light-primary">
-                ←
-              </Text>
+              <ArrowLeft size={25} strokeWidth={1.5} color="#000" />
             </Pressable>
 
             <Pressable
               onPress={next}
               className="w-16 h-16 rounded-xl bg-light-primary/10 items-center justify-center"
             >
-              <Text className="text-[2.5rem] translate-y-[-.35rem] font-bold text-light-primary">
-                →
-              </Text>
+              <ArrowRight size={25} strokeWidth={1.5} color="#000" />
             </Pressable>
           </View>
         </View>

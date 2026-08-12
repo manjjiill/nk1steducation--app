@@ -18,8 +18,7 @@ import type {
   User,
   UserResponse,
 } from "./auth.type";
-
-const OFFLINE_USER_CACHE_KEY = "@offline_user_profile_cache";
+import { clearPersistedAuth, OFFLINE_USER_CACHE_KEY } from "./auth-storage";
 
 function extractAuthData(response: AuthResponse): {
   user: User;
@@ -92,17 +91,21 @@ export async function register(input: RegisterInput): Promise<User> {
 }
 
 export async function logout(): Promise<void> {
-  await clearTokens();
-
-  // Clear user profile cache on logout
-  await AsyncStorage.removeItem(OFFLINE_USER_CACHE_KEY);
-
   try {
-    await apiFetch<void>("/v2/mobile-auth/logout", {
+    /*
+     * Send the authenticated request while the
+     * access token still exists.
+     */
+    await apiFetch("/v2/mobile-auth/logout", {
       method: "DELETE",
-      auth: false,
     });
-  } catch {}
+  } finally {
+    /*
+     * Always clear local authentication, even if
+     * the server is temporarily unreachable.
+     */
+    await clearPersistedAuth();
+  }
 }
 
 export async function resetPassword(input: ResetPasswordInput): Promise<User> {

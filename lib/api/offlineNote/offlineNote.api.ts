@@ -1,12 +1,12 @@
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { apiFetch } from "../client";
-import { Note } from "../batch/batch.type";
 import type {
   OfflineNote,
   OfflineNoteResponse,
   OfflineNotesResponse,
   OfflineNoteStatusResponse,
 } from "./offlineNote.type";
+import { Note } from "../note/note.type";
 
 const OFFLINE_NOTES_CACHE_KEY = "@offline_notes_metadata_cache";
 
@@ -103,12 +103,13 @@ export async function checkOfflineNoteStatus(noteId: string): Promise<boolean> {
 export async function getOfflineNoteDownloadData(noteId: string) {
   const res = await apiFetch<{
     status: string;
+
     data: {
       note: Note;
       downloadUrl: string;
       expiresIn: number;
     };
-  }>(`/v2/offline-notes/${noteId}/download-data`);
+  }>(`/v2/offline-notes/${encodeURIComponent(noteId)}/download-data`);
 
   return {
     ...res.data.note,

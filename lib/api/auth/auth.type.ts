@@ -1,8 +1,14 @@
+export type EducationMedium = "NEPALI" | "ENGLISH";
+
 export interface User {
   _id: string;
   email: string;
-  phone?: string;
   name: string;
+
+  phone?: string;
+  institutionName?: string;
+  educationMedium?: EducationMedium;
+
   role: string;
   photo?: string;
   isActive: boolean;

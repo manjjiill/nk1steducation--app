@@ -4,49 +4,93 @@ import {
   Linking,
   Animated,
   Pressable,
-  Dimensions,
   ImageBackground,
+  Alert,
 } from "react-native";
 import { YouTubeChannel } from ".";
-import { useRef } from "react";
+import { useCallback, useRef } from "react";
+import { useScrollSafePress } from "@/hooks/useScrollSafePress";
 
-const SCREEN_WIDTH = Dimensions.get("window").width;
-const SIDE_PADDING = 24;
-export const CARD_GAP = 20;
-
-const CARD_WIDTH = (SCREEN_WIDTH - SIDE_PADDING * 2 - CARD_GAP) / 1.75;
+const SCROLL_THRESHOLD = 10;
 
 function Card({ channel }: { channel: YouTubeChannel }) {
   const scale = useRef(new Animated.Value(1)).current;
 
-  const onPressIn = () =>
-    Animated.spring(scale, {
-      toValue: 0.96,
-      useNativeDriver: true,
-    }).start();
+  const animateScale = useCallback(
+    (value: number) => {
+      Animated.spring(scale, {
+        toValue: value,
+        useNativeDriver: true,
+        friction: 4,
+      }).start();
+    },
+    [scale],
+  );
 
-  const onPressOut = () =>
-    Animated.spring(scale, {
-      toValue: 1,
-      useNativeDriver: true,
-      friction: 4,
-    }).start();
+  const openChannel = useCallback(async () => {
+    const url = channel.url?.trim();
+
+    if (!url) {
+      Alert.alert(
+        "Link unavailable",
+        "This YouTube channel does not have a valid link.",
+      );
+
+      return;
+    }
+
+    try {
+      const canOpen = await Linking.canOpenURL(url);
+
+      if (!canOpen) {
+        Alert.alert(
+          "Unable to open YouTube",
+          "This link is not supported on your device.",
+        );
+
+        return;
+      }
+
+      await Linking.openURL(url);
+    } catch {
+      Alert.alert(
+        "Unable to open YouTube",
+        "Something went wrong while opening the channel.",
+      );
+    }
+  }, [channel.url]);
+
+  const { onTouchStart, onTouchMove, onPress, didMove } = useScrollSafePress(
+    () => {
+      void openChannel();
+    },
+  );
 
   return (
     <Pressable
-      onPress={() => Linking.openURL(channel.url)}
-      onPressIn={onPressIn}
-      onPressOut={onPressOut}
-      style={{ width: CARD_WIDTH, marginRight: CARD_GAP }}
+      accessibilityRole="link"
+      accessibilityLabel={`Open ${channel.name} on YouTube`}
+      onTouchStart={onTouchStart}
+      onTouchMove={(event) => {
+        onTouchMove(event);
+
+        if (didMove.current) {
+          animateScale(1);
+        }
+      }}
+      onPress={onPress}
+      onPressIn={() => animateScale(0.96)}
+      onPressOut={() => animateScale(1)}
+      className="w-full h-full"
     >
       <Animated.View
         style={{
           transform: [{ scale }],
           borderRadius: 16,
           overflow: "hidden",
-          height: 210,
+          flex: 1,
         }}
-        className="border border-black/10"
+        className="w-full h-full border border-black/10"
       >
         <ImageBackground
           source={require("@/assets/images/youtube-gradient.png")}

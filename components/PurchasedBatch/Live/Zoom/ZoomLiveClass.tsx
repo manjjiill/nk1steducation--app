@@ -9,6 +9,7 @@ import {
   Pressable,
   Text,
   View,
+  NativeModules,
 } from "react-native";
 import { MaterialIcons } from "@expo/vector-icons";
 import { LinearGradient } from "expo-linear-gradient";
@@ -84,6 +85,7 @@ async function requestZoomAudioPermission(): Promise<boolean> {
 }
 
 const ZoomLiveClass: React.FC<Props> = ({ data }) => {
+  const { ZoomViewer } = NativeModules;
   const zoom = useZoom();
 
   const [isLiveStarted, setIsLiveStarted] = useState(false);
@@ -252,30 +254,18 @@ const ZoomLiveClass: React.FC<Props> = ({ data }) => {
         setJoinMessage("Connecting classroom audio...");
       }
 
-      await zoom.joinMeeting({
-        userName,
-        meetingNumber,
-        password,
-
-        /*
-         * false means Zoom audio is enabled.
-         *
-         * Do not change this back to true. noAudio: true prevents
-         * the student from connecting to Zoom audio.
-         */
-        noAudio: false,
-
-        /*
-         * Student video remains disabled.
-         */
-        noVideo: true,
-
-        /*
-         * Keep this because Zoom's official React Native example
-         * includes userType: 1 for joining a meeting.
-         */
-        userType: 1,
-      });
+      if (Platform.OS === "android") {
+        await ZoomViewer.joinViewerMeeting(meetingNumber, password, userName);
+      } else {
+        await zoom.joinMeeting({
+          userName,
+          meetingNumber,
+          password,
+          noAudio: false,
+          noVideo: true,
+          userType: 1,
+        });
+      }
 
       if (isMountedRef.current) {
         setJoinMessage("Opening Zoom classroom...");

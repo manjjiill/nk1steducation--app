@@ -12,7 +12,6 @@ export default function Header() {
   const router = useRouter();
   const [open, setOpen] = useState(false);
 
-  // FIX 1: Start with the modal hidden
   const [logoutModalVisible, setLogoutModalVisible] = useState(false);
   const { user, logout, isLoggingOut } = useAuth();
 
@@ -77,7 +76,7 @@ export default function Header() {
             />
           ) : (
             <View className="w-14 h-14 rounded-full bg-white items-center justify-center border border-black/[.03]">
-              <H2 className="text-black text-xl font-editorialUltraLight tracking-tighter uppercase">
+              <H2 className="text-black text-[1.5rem] font-editorialRegular tracking-tighter uppercase">
                 {getInitials(user?.name)}
               </H2>
             </View>
@@ -97,8 +96,9 @@ export default function Header() {
         </View>
       </View>
       <Pressable
-        onPress={() => setOpen((prev) => !prev)}
-        className="w-14 h-14 rounded-full bg-white items-center justify-center"
+        onPress={() => setOpen(true)}
+        hitSlop={10}
+        className="h-14 w-14 items-center justify-center rounded-full bg-white"
       >
         <Ionicons name="grid-outline" size={26} color="#000" />
       </Pressable>
@@ -107,23 +107,29 @@ export default function Header() {
         visible={open}
         transparent
         animationType="fade"
+        presentationStyle="overFullScreen"
+        statusBarTranslucent
         onRequestClose={() => setOpen(false)}
       >
-        <Pressable className="flex-1" onPress={() => setOpen(false)}>
-          <View
-            className="absolute right-5 top-[8.5rem] w-[15rem] rounded-2xl bg-white shadow-lg border border-black/35 overflow-hidden"
-            style={{ elevation: 1000 }}
+        <Pressable
+          onPress={() => setOpen(false)}
+          className="flex-1 bg-black/10"
+        >
+          <Pressable
+            onPress={(event) => event.stopPropagation()}
+            className="absolute right-5 top-[9.5rem] w-[15rem] overflow-hidden rounded-2xl border border-black/10 bg-white shadow-lg"
           >
-            {menuItems.map((item) => {
+            {menuItems.map((item, index) => {
               const isLogout = item.label === "Logout";
+              const isLast = index === menuItems.length - 1;
 
               return (
                 <Pressable
                   key={item.label}
-                  className={`px-4 py-4 border-b border-black/10 ${
-                    isLogout ? "bg-red-500 rounded-bl-2xl rounded-br-2xl" : ""
-                  }`}
                   onPress={() => handlePress(item)}
+                  className={`px-4 py-4 ${
+                    !isLast ? "border-b border-black/10" : ""
+                  } ${isLogout ? "bg-red-500 rounded-br-xl rounded-bl-xl m-[2.5px] mt-0" : "bg-white"}`}
                 >
                   <P
                     className={`!font-editorialRegular ${
@@ -135,7 +141,7 @@ export default function Header() {
                 </Pressable>
               );
             })}
-          </View>
+          </Pressable>
         </Pressable>
       </Modal>
 

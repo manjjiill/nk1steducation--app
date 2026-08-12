@@ -1,4 +1,7 @@
+import type { Note } from "../note/note.type";
+
 export type BatchLectureMode = "RECORDED" | "LIVE";
+
 export type BatchContentTab = "liveClass" | "notes" | "recordedClasses";
 
 export type BatchCourse = {
@@ -7,14 +10,6 @@ export type BatchCourse = {
   slug: string;
   title?: string;
 };
-
-export interface Note {
-  _id: string;
-  title: string;
-  pdfUrl: string;
-  createdAt: string;
-  updatedAt: string;
-}
 
 export interface LiveClass {
   _id: string;
@@ -29,28 +24,117 @@ export interface RecordedClass {
   title: string;
   videoUrl: string;
   order: number;
+
+  subject?:
+    | string
+    | {
+        _id: string;
+        name?: string;
+      }
+    | null;
+
+  createdAt?: string;
+  updatedAt?: string;
 }
 
-export interface SubjectNotes {
+/**
+ * Base subject/category structure used
+ * by batch notes and recorded classes.
+ */
+export type BatchContentSubjectBase = {
   _id: string;
+
   name: string;
+  normalizedName?: string;
+
+  parent: string | null;
+
+  depth: number;
+  sortOrder: number;
+
+  course?: string | null;
+  batch?: string | null;
+
+  createdAt?: string;
+  updatedAt?: string;
+};
+
+/**
+ * Subject/category returned from:
+ *
+ * GET /v1/batch-content/:slug?tab=notes
+ *
+ * Important:
+ * notes contains ONLY notes directly attached
+ * to this subject/category.
+ *
+ * A subject can have:
+ * - child subjects
+ * - notes
+ * - both
+ */
+export interface SubjectNotes extends BatchContentSubjectBase {
   notes: Note[];
 }
 
-export interface SubjectRecordedClasses {
-  _id: string;
-  name: string;
+/**
+ * Subject/category returned from:
+ *
+ * GET /v1/batch-content/:slug?tab=recordedClasses
+ */
+export interface SubjectRecordedClasses extends BatchContentSubjectBase {
   recordedClasses: RecordedClass[];
 }
 
+export type BatchesResponse = {
+  status: "success" | "fail";
+
+  message?: string;
+
+  dataCount?: number;
+
+  data?: {
+    batches?: Batch[];
+    total?: number;
+  };
+};
+
+export type GetBatchesPageParams = {
+  page: number;
+  limit: number;
+  search?: string;
+  fields?: string;
+};
+
+export type BatchesPageResult = {
+  batches: Batch[];
+  total: number;
+  page: number;
+  limit: number;
+};
+
+/**
+ * Subject type returned/populated inside
+ * a normal Batch response.
+ */
 export type BatchSubject = {
   _id: string;
+
   name: string;
-  batch?: string;
+  normalizedName?: string;
+
+  parent?: string | null;
+
+  depth?: number;
+  sortOrder?: number;
+
+  batch?: string | null;
+  course?: string | null;
 };
 
 export type Batch = {
   _id: string;
+
   title: string;
   slug: string;
 
@@ -68,6 +152,7 @@ export type Batch = {
   offerPrice?: number;
 
   detailsVideo?: string;
+
   resourceLink: string;
 
   subjects: Array<string | BatchSubject>;
@@ -80,16 +165,9 @@ export type Batch = {
   isPurchased?: boolean;
 };
 
-export type BatchesResponse = {
-  status: "success" | "fail";
-  results: number;
-  data: {
-    batches: Batch[];
-  };
-};
-
 export type BatchResponse = {
   status: "success" | "fail";
+
   data: {
     batch: Batch;
   };
@@ -97,18 +175,28 @@ export type BatchResponse = {
 
 export type PurchasedBatchesResponse = {
   status: "success" | "fail";
+
   data: {
     batches: Batch[];
   };
 };
 
+/**
+ * Purchased batch content.
+ *
+ * Depending on the requested tab,
+ * only one section may be present.
+ */
 export interface BatchContent {
   liveClasses?: LiveClass[];
+
   notes?: SubjectNotes[];
+
   recordedClasses?: SubjectRecordedClasses[];
 }
 
 export type BatchContentResponse = {
   success: boolean;
+
   data: BatchContent;
 };

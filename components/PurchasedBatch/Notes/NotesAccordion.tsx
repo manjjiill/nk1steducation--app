@@ -1,10 +1,13 @@
 import React from "react";
 import Accordion from "../../ui/Accordion";
 import NoteCard from "./Card";
+
 import { Pressable, Text, View } from "react-native";
+
 import { MaterialIcons } from "@expo/vector-icons";
-import { Note } from "../../../lib/api/batch/batch.type";
 import { useRouter } from "expo-router";
+
+import type { Note } from "../../../lib/api/note/note.type";
 
 export type NotesSubjectSection = {
   id: string;
@@ -14,8 +17,11 @@ export type NotesSubjectSection = {
 
 type Props = {
   item: NotesSubjectSection;
+
   onOpenSheet: (item: NotesSubjectSection) => void;
+
   isOpen: boolean;
+
   onToggle: () => void;
 };
 
@@ -27,12 +33,16 @@ const NotesAccordion: React.FC<Props> = ({
 }) => {
   const router = useRouter();
 
-  const visibleNotes = item.notes.slice(0, 3);
-  const hasMoreNotes = item.notes.length > 3;
+  const notes = Array.isArray(item.notes) ? item.notes : [];
+
+  const visibleNotes = notes.slice(0, 3);
+
+  const hasMoreNotes = notes.length > 3;
 
   const openPdf = (note: Note, fetchedPdfUrl: string) => {
     router.push({
       pathname: "/pdf-viewer",
+
       params: {
         title: note.title,
         pdfUrl: fetchedPdfUrl,
@@ -51,7 +61,7 @@ const NotesAccordion: React.FC<Props> = ({
           </Text>
 
           <Text className="mt-1 text-base font-saansMedium tracking-tight text-gray-700 capitalize">
-            {item.notes.length} notes
+            {notes.length} {notes.length === 1 ? "note" : "notes"}
           </Text>
         </View>
       }
@@ -61,18 +71,18 @@ const NotesAccordion: React.FC<Props> = ({
           <NoteCard key={note._id} note={note} onView={openPdf} />
         ))}
 
-        {hasMoreNotes && (
+        {hasMoreNotes ? (
           <Pressable
             onPress={() => onOpenSheet(item)}
-            className="mt-[1.5rem] flex-row items-center justify-center gap-x-3.5 rounded-lg bg-transparent border-[1.35px] border-light-accent px-4 py-3.5"
+            className="mt-[1.5rem] flex-row items-center justify-center gap-x-3.5 rounded-lg border-[1.35px] border-light-accent bg-transparent px-4 py-3.5"
           >
-            <Text className="text-sm text-light-accent font-saansSemiBold uppercase tracking-tighter">
+            <Text className="text-sm font-saansSemiBold uppercase tracking-tighter text-light-accent">
               View all notes
             </Text>
 
             <MaterialIcons name="arrow-forward" size={18} color="#f64ad2" />
           </Pressable>
-        )}
+        ) : null}
       </View>
     </Accordion>
   );

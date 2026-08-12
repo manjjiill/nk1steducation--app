@@ -7,11 +7,14 @@ import { P } from "./Typography";
 
 type Variant = "primary" | "blockPrimary" | "secondary" | "outline" | "ghost";
 
+type ButtonRadius = "lg" | "full";
+
 type ButtonProps = PressableProps & {
   title: string;
   loading?: boolean;
   disabled?: boolean;
   variant?: Variant;
+  radius?: ButtonRadius;
   className?: string;
   textClassName?: string;
 };
@@ -21,43 +24,50 @@ export function Button({
   loading = false,
   disabled = false,
   variant = "primary",
+  radius = "lg",
   className = "",
   textClassName = "",
   ...props
 }: ButtonProps) {
-  const base = "py-4 rounded-lg items-center justify-center";
+  const base = "py-4 items-center justify-center";
 
   const variants: Record<Variant, string> = {
-    primary:
-      "bg-light-primary dark:bg-dark-primary w-[100%] !py-5 !rounded-full self-center",
+    primary: "bg-light-primary dark:bg-dark-primary w-full self-center",
     secondary: "bg-light-secondary dark:bg-dark-secondary",
     outline: "border-[1.25px] border-light-primary",
-    blockPrimary: "!bg-light-primary !rounded-lg !px-5",
+    blockPrimary: "bg-light-primary px-5",
     ghost: "",
   };
 
+  const radiusVariants: Record<ButtonRadius, string> = {
+    lg: "rounded-lg",
+    full: "rounded-full",
+  };
+
   const textVariants: Record<Variant, string> = {
-    primary: "text-white tracking-tight font-saansSemiBold uppercase",
-    secondary: "text-light-text dark:text-dark-text",
-    outline: "!text-light-primary !font-saansBold !tracking-wide !text-base",
-    blockPrimary: "!text-white !font-saansBold !tracking-wide !text-base",
-    ghost: "text-light-primary font-saansMedium underline",
+    primary: "text-white tracking-tight !font-saansBold uppercase",
+
+    secondary: "text-light-text dark:text-dark-text !font-saansBold",
+
+    outline: "!text-light-primary !font-saansBold tracking-wide text-base",
+
+    blockPrimary: "text-white !font-saansBold tracking-wide text-base",
+
+    ghost: "text-light-primary !font-saansMedium underline",
   };
 
   return (
     <Pressable
       disabled={disabled || loading}
       className={`${base} ${variants[variant]} ${
-        disabled ? "opacity-50" : ""
-      } ${className}`}
+        radiusVariants[radius]
+      } ${disabled ? "opacity-50" : ""} ${className}`}
       {...props}
     >
       {loading ? (
         <ActivityIndicator color="#fff" />
       ) : (
-        <P
-          className={`font-saansBold text-base ${textVariants[variant]} ${textClassName}`}
-        >
+        <P className={`text-base ${textVariants[variant]} ${textClassName}`}>
           {title}
         </P>
       )}

@@ -1,5 +1,5 @@
-import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { getNotePdfUrl, trackNoteView } from "./note.api";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { getNotePdfUrl, getSubjectNotes, trackNoteView } from "./note.api";
 
 export function useTrackNoteView() {
   const queryClient = useQueryClient();
@@ -17,5 +17,20 @@ export function useTrackNoteView() {
 export function useNotePdfUrl() {
   return useMutation({
     mutationFn: ({ noteId }: { noteId: string }) => getNotePdfUrl(noteId),
+  });
+}
+
+export function useSubjectNotes(subjectId?: string) {
+  return useQuery({
+    queryKey: ["notes", "subject", subjectId],
+
+    queryFn: () => getSubjectNotes(subjectId!),
+
+    enabled: !!subjectId,
+
+    staleTime: 1000 * 60 * 5,
+
+    retry: false,
+    refetchOnWindowFocus: false,
   });
 }

@@ -1,5 +1,11 @@
 import { apiFetch } from "../client";
-import type { CategoriesResponse, Category, PurchasedCategoryBatchesResponse, SingleCategoryData, SingleCategoryResponse } from "./category.type";
+import type {
+  CategoriesResponse,
+  Category,
+  PurchasedCategoryBatchesResponse,
+  SingleCategoryData,
+  SingleCategoryResponse,
+} from "./category.type";
 
 export async function getCategories(): Promise<Category[]> {
   try {

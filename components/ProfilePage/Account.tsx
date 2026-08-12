@@ -15,6 +15,7 @@ import { useAuth } from "../../lib/api/auth/auth.hook";
 import { showErrorToast } from "../../utils/showErrorToast";
 import { ConfirmationModal } from "../../components/ui/ConfirmationModal";
 import { logout } from "@/lib/api/auth/auth.api";
+import DangerZone from "./DangerZone";
 
 export default function Account() {
   const { user, isLoadingUser } = useAuth();
@@ -75,29 +76,7 @@ export default function Account() {
         </View>
 
         {/* Danger Zone */}
-        <View className="px-6 mt-10">
-          <Text className="text-red-600 font-saansSemiBold mb-3">
-            Danger Zone
-          </Text>
-
-          <View className="bg-red-50 border border-red-200 rounded-2xl p-5">
-            <Text className="text-gray-700 mb-4">
-              Deleting your account will permanently remove all your data,
-              including purchased batches and profile information.
-            </Text>
-
-            <Pressable
-              onPress={() => setDeleteModalVisible(true)}
-              //   disabled={isDeletingAccount}
-              className="flex-row items-center justify-center gap-2 bg-red-600 py-3 rounded-full"
-            >
-              <Ionicons name="trash-outline" size={18} color="#fff" />
-              <Text className="text-white font-saansSemiBold uppercase text-sm">
-                Delete Account
-              </Text>
-            </Pressable>
-          </View>
-        </View>
+        <DangerZone />
       </ScrollView>
 
       {/* Confirmation Modal */}

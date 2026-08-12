@@ -2,15 +2,26 @@ import { Directory, File, Paths } from "expo-file-system";
 import * as FileSystem from "expo-file-system/legacy";
 import * as SecureStore from "expo-secure-store";
 import Aes from "react-native-aes-crypto";
-import { Note } from "../api/batch/batch.type";
 
-type OfflineDownloadNote = Note & {
+/**
+ * Do NOT import Note from batch.type.
+ *
+ * This utility does not care whether the note belongs
+ * to a course or a batch.
+ *
+ * It only needs:
+ * - note ID
+ * - downloadable signed PDF URL
+ */
+export type OfflineDownloadNote = {
+  _id: string;
   pdfUrl: string;
 };
 
 const OFFLINE_NOTES_DIR = "offline-notes";
 const TEMP_NOTES_DIR = "temp-notes";
 const TEMP_DOWNLOAD_DIR = "temp-downloads";
+
 const KEY_PREFIX = "offline_note_key_";
 
 function getOfflineDirectory() {
@@ -39,19 +50,30 @@ function getTempDownloadFile(noteId: string) {
 
 async function ensureDirectories() {
   const offlineDir = getOfflineDirectory();
+
   const tempDir = getTempDirectory();
+
   const tempDownloadDir = getTempDownloadDirectory();
 
   if (!offlineDir.exists) {
-    offlineDir.create({ intermediates: true, idempotent: true });
+    offlineDir.create({
+      intermediates: true,
+      idempotent: true,
+    });
   }
 
   if (!tempDir.exists) {
-    tempDir.create({ intermediates: true, idempotent: true });
+    tempDir.create({
+      intermediates: true,
+      idempotent: true,
+    });
   }
 
   if (!tempDownloadDir.exists) {
-    tempDownloadDir.create({ intermediates: true, idempotent: true });
+    tempDownloadDir.create({
+      intermediates: true,
+      idempotent: true,
+    });
   }
 }
 
@@ -59,7 +81,10 @@ async function getOrCreateNoteKey(noteId: string) {
   const keyName = `${KEY_PREFIX}${noteId}`;
 
   const existingKey = await SecureStore.getItemAsync(keyName);
-  if (existingKey) return existingKey;
+
+  if (existingKey) {
+    return existingKey;
+  }
 
   const newKey = await Aes.randomKey(32);
 
@@ -87,6 +112,9 @@ export async function saveEncryptedOfflineNote(note: OfflineDownloadNote) {
 
   const encryptedFile = getEncryptedNoteFile(note._id);
 
+  /**
+   * Already downloaded.
+   */
   if (encryptedFile.exists) {
     return encryptedFile.uri;
   }
@@ -117,6 +145,7 @@ export async function saveEncryptedOfflineNote(note: OfflineDownloadNote) {
   const base64Pdf = await tempDownloadFile.base64();
 
   const key = await getOrCreateNoteKey(note._id);
+
   const iv = await Aes.randomKey(16);
 
   const encrypted = await Aes.encrypt(base64Pdf, key, iv, "aes-256-cbc");
@@ -137,6 +166,7 @@ export async function saveEncryptedOfflineNote(note: OfflineDownloadNote) {
 
 export async function getOfflineEncryptedNoteUri(noteId: string) {
   const encryptedFile = getEncryptedNoteFile(noteId);
+
   return encryptedFile.exists ? encryptedFile.uri : null;
 }
 
@@ -184,12 +214,22 @@ export async function prepareOfflineNoteForViewing(noteId: string) {
 
 export async function deleteOfflineNoteSecurely(noteId: string) {
   const encryptedFile = getEncryptedNoteFile(noteId);
+
   const tempPdfFile = getTempPdfFile(noteId);
+
   const tempDownloadFile = getTempDownloadFile(noteId);
 
-  if (encryptedFile.exists) encryptedFile.delete();
-  if (tempPdfFile.exists) tempPdfFile.delete();
-  if (tempDownloadFile.exists) tempDownloadFile.delete();
+  if (encryptedFile.exists) {
+    encryptedFile.delete();
+  }
+
+  if (tempPdfFile.exists) {
+    tempPdfFile.delete();
+  }
+
+  if (tempDownloadFile.exists) {
+    tempDownloadFile.delete();
+  }
 
   await deleteNoteKey(noteId);
 }

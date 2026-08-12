@@ -3,13 +3,14 @@ import { View, StyleSheet, Image } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { PullToRefresh } from "@/components/ui/PullToRefresh";
 import Header from "../../components/Home/Header";
-import Slider from "../../components/Home/Slider";
 import Testimonials from "../../components/Home/Testimonials";
 import CTACard from "../../components/Home/CTACard";
 import CategorySlider from "../../components/Home/CategorySlider";
 import Stats from "../../components/Home/Stats";
 import Footer from "../../components/Home/Footer";
 import YouTubeChannelSlider from "@/components/Home/YoutubeSlider";
+import ComboOffer from "@/components/ComboOffers";
+import Slider from "@/components/Home/Slider";
 
 const BASE_GRADIENT_HEIGHT = 100;
 
@@ -18,9 +19,7 @@ export default function HomeScreen() {
 
   const heroHeight = BASE_GRADIENT_HEIGHT + insets.top;
 
-  const handleRefresh = async () => {
-    // add API refetch calls here if needed
-  };
+  const handleRefresh = async () => {};
 
   return (
     <View style={styles.root}>
@@ -43,6 +42,7 @@ export default function HomeScreen() {
         <View style={styles.content} className="gap-y-[3.5rem] mb-[5rem]">
           <Slider />
           <CategorySlider />
+          <ComboOffer />
           <Stats />
         </View>
 

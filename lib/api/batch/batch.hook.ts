@@ -1,34 +1,87 @@
-import { useQuery } from "@tanstack/react-query";
+import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
 import {
   getBatchContent,
-  getBatches,
+  getBatchesPage,
   getMyPurchasedBatches,
   getPublicBatch,
 } from "./batch.api";
 import { BatchContentTab } from "./batch.type";
 
-export function useBatches(query = "") {
-  const {
-    data: batches,
-    isLoading,
-    isFetching,
-    error,
-    refetch,
-  } = useQuery({
-    queryKey: ["batches", query],
-    queryFn: () => getBatches(query),
-    staleTime: 1000 * 60 * 60,
+type UseInfiniteBatchesOptions = {
+  search?: string;
+  fields?: string;
+  limit?: number;
+};
+
+export function useInfiniteBatches({
+  search = "",
+  fields,
+  limit = 2,
+}: UseInfiniteBatchesOptions = {}) {
+  const normalizedSearch = search.trim();
+
+  const query = useInfiniteQuery({
+    queryKey: [
+      "batches",
+      "infinite",
+      {
+        search: normalizedSearch,
+        fields,
+        limit,
+      },
+    ],
+
+    initialPageParam: 1,
+
+    queryFn: ({ pageParam }) =>
+      getBatchesPage({
+        page: pageParam,
+        limit,
+        search: normalizedSearch,
+        fields,
+      }),
+
+    getNextPageParam: (lastPage, allPages) => {
+      const loadedBatchCount = allPages.reduce(
+        (total, page) => total + page.batches.length,
+        0,
+      );
+
+      if (!lastPage.batches.length || loadedBatchCount >= lastPage.total) {
+        return undefined;
+      }
+
+      return lastPage.page + 1;
+    },
+
+    staleTime: 1000 * 60 * 10,
+
     gcTime: 1000 * 60 * 60,
-    retry: false,
+
+    retry: 1,
+
     refetchOnWindowFocus: false,
   });
 
+  const batches = query.data?.pages.flatMap((page) => page.batches) ?? [];
+
+  const totalBatches = query.data?.pages[0]?.total ?? 0;
+
   return {
-    batches: batches ?? [],
-    isLoadingBatches: isLoading,
-    isFetchingBatches: isFetching,
-    errorBatches: error,
-    refetchBatches: refetch,
+    batches,
+    totalBatches,
+
+    isLoadingBatches: query.isLoading,
+    isFetchingBatches: query.isFetching,
+    isRefetchingBatches: query.isRefetching,
+
+    errorBatches: query.error,
+
+    fetchNextPage: query.fetchNextPage,
+    hasNextPage: query.hasNextPage,
+    isFetchingNextPage: query.isFetchingNextPage,
+
+    refetchBatches: query.refetch,
   };
 }
 

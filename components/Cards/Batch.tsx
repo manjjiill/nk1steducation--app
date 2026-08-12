@@ -1,4 +1,5 @@
 import Toast from "react-native-toast-message";
+import EnrollmentProfileModal from "../Modals/EnrollmentProfileModal";
 import { View, Image, Text, Pressable, Linking } from "react-native";
 import { H2, P } from "../ui/Typography";
 import { FontAwesome, Ionicons } from "@expo/vector-icons";
@@ -11,7 +12,9 @@ import { useCreatePurchase } from "../../lib/api/purchase/purchase.hook";
 import { router } from "expo-router";
 import { useQueryClient } from "@tanstack/react-query";
 import { FallbackImage } from "../ui/FallbackImage";
-import { openSafeLink } from "@/utils";
+import { useAuth } from "@/lib/api/auth/auth.hook";
+import { useEnrollmentGate } from "@/hooks/useEnrollmentGate";
+import { isEnrollmentProfileRequiredError } from "@/utils/isEnrollmentProfileRequiredError";
 
 interface Props {
   batch: Batch;
@@ -34,9 +37,12 @@ function formatDate(date?: string) {
 export function BatchCard({ batch, course, variant = "default" }: Props) {
   const queryClient = useQueryClient();
 
+  const { user, isLoadingUser } = useAuth();
+
+  const enrollmentGate = useEnrollmentGate();
+
   const [isFreeEnrollModalVisible, setIsFreeEnrollModalVisible] =
     useState(false);
-  const [isEnrolling, setIsEnrolling] = useState(false);
   const { createPurchase, isCreatingPurchase } = useCreatePurchase();
 
   const isProfile = variant === "profile";
@@ -77,51 +83,113 @@ export function BatchCard({ batch, course, variant = "default" }: Props) {
   const isPurchased = Boolean(batch.isPurchased);
   const isFreeBatch = displayPrice === 0;
 
+  const requireAuthentication = () => {
+    if (user) {
+      return true;
+    }
+
+    Toast.show({
+      type: "info",
+      text1: "Login required",
+      text2: "Please login before enrolling in a batch.",
+    });
+
+    router.push("/(auth)/auth");
+
+    return false;
+  };
+
+  const openFreeEnrollment = () => {
+    if (!requireAuthentication()) {
+      return;
+    }
+
+    enrollmentGate.continueWithEnrollmentCheck(() => {
+      setIsFreeEnrollModalVisible(true);
+    });
+  };
+
   const handleFreeEnroll = async () => {
     try {
       const response = await createPurchase({
         productType: "BATCH",
         product: batch._id,
-        unitPrice: 0,
-        subTotal: 0,
-        discount: 0,
-        total: 0,
-        productModel: "Batch",
+        client: "MOBILE",
       });
 
-      await queryClient.invalidateQueries({
-        queryKey: ["batches", "purchased", "me"],
-      });
+      await Promise.all([
+        queryClient.invalidateQueries({
+          queryKey: ["batches"],
+        }),
 
-      await queryClient.invalidateQueries({
-        queryKey: ["currentUser"],
-      });
+        queryClient.invalidateQueries({
+          queryKey: ["userBatches"],
+        }),
+
+        queryClient.invalidateQueries({
+          queryKey: ["currentUser"],
+        }),
+      ]);
+
+      setIsFreeEnrollModalVisible(false);
 
       Toast.show({
         type: "success",
         text1: "Enrolled successfully",
-        text2: response.message || "This batch has been added to your batches.",
+        text2: response.message ?? "This batch has been added to your batches.",
       });
-
-      setIsFreeEnrollModalVisible(false);
 
       router.replace("/profile/batches" as any);
     } catch (error) {
+      if (isEnrollmentProfileRequiredError(error)) {
+        setIsFreeEnrollModalVisible(false);
+
+        enrollmentGate.requireEnrollment(() => {
+          setIsFreeEnrollModalVisible(true);
+        });
+
+        return;
+      }
+
       showErrorToast(error, "Enrollment failed");
     }
   };
 
+  const navigateToCheckout = () => {
+    router.push({
+      pathname: "/checkout/batch/[slug]",
+
+      params: {
+        slug: batch.slug,
+        id: batch._id,
+        title: batch.title,
+
+        actualPrice: String(batch.actualPrice ?? 0),
+
+        offerPrice: String(batch.offerPrice ?? 0),
+
+        thumbnail: batch.thumbnail ?? "",
+
+        courseName: course?.name ?? "",
+      },
+    });
+  };
+
   const handleBuyNow = () => {
-    if (!batch?.slug) {
+    if (!batch?._id || !batch?.slug) {
       Toast.show({
         type: "error",
-        text1: "Invalid batch link",
+        text1: "Invalid batch",
       });
+
       return;
     }
 
-    const url = `https://www.nk1steducation.com/batches/${batch.slug}`;
-    openSafeLink(url);
+    if (!requireAuthentication()) {
+      return;
+    }
+
+    enrollmentGate.continueWithEnrollmentCheck(navigateToCheckout);
   };
 
   return (
@@ -169,7 +237,9 @@ export function BatchCard({ batch, course, variant = "default" }: Props) {
             ) : null}
           </View>
 
-          <View className="mt-5 pb-6 border-b border-black/10 gap-3.5">
+          <View
+            className={`mt-5 gap-3.5 ${!isFreeBatch && "pb-6 border-b border-black/10"}`}
+          >
             {course?.name && (
               <View className="flex-row items-center gap-4">
                 <Ionicons
@@ -229,13 +299,7 @@ export function BatchCard({ batch, course, variant = "default" }: Props) {
                       (for full batch)
                     </Text>
                   </>
-                ) : isFreeBatch ? (
-                  <View className="flex-row items-center h-[3rem] overflow-hidden gap-2">
-                    <P className="!text-[2.25rem] leading-[2.5rem] tracking-tighter !font-saansBold !text-light-primary">
-                      Free
-                    </P>
-                  </View>
-                ) : (
+                ) : isFreeBatch ? null : (
                   <View className="flex-row items-center h-[3rem] overflow-hidden gap-2">
                     <P className="!text-[2.25rem] leading-[2.75rem] tracking-tighter !font-saansBold !text-light-primary">
                       रु {actualPrice.toLocaleString()}
@@ -298,8 +362,8 @@ export function BatchCard({ batch, course, variant = "default" }: Props) {
                 <Button
                   variant="blockPrimary"
                   title={isCreatingPurchase ? "Enrolling..." : "Free Enroll"}
-                  disabled={isCreatingPurchase}
-                  onPress={() => setIsFreeEnrollModalVisible(true)}
+                  disabled={isCreatingPurchase || isLoadingUser}
+                  onPress={openFreeEnrollment}
                   className="w-full"
                   textClassName="uppercase font-saansBold text-sm"
                 />
@@ -307,6 +371,7 @@ export function BatchCard({ batch, course, variant = "default" }: Props) {
                 <Button
                   variant="blockPrimary"
                   title="Buy Now"
+                  disabled={isLoadingUser}
                   onPress={handleBuyNow}
                   className="w-full"
                   textClassName="uppercase font-saansBold text-sm"
@@ -320,9 +385,15 @@ export function BatchCard({ batch, course, variant = "default" }: Props) {
       <FreeEnrollModal
         visible={isFreeEnrollModalVisible}
         batchTitle={batch.title}
-        isLoading={isEnrolling}
+        isLoading={isCreatingPurchase}
         onClose={() => setIsFreeEnrollModalVisible(false)}
         onConfirm={handleFreeEnroll}
+      />
+
+      <EnrollmentProfileModal
+        visible={enrollmentGate.enrollmentModalVisible}
+        onClose={enrollmentGate.closeEnrollmentModal}
+        onCompleted={enrollmentGate.completeEnrollment}
       />
     </>
   );
