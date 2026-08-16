@@ -2,7 +2,7 @@
   "expo": {
     "name": "NK Education",
     "slug": "nk1steducation",
-    "version": "1.0.0",
+    "version": "1.1.2",
     "icon": "./assets/icon.png",
     "newArchEnabled": true,
     "plugins": [
@@ -105,7 +105,7 @@
         "android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK"
       ],
       "package": "com.nk1steducation.app",
-      "versionCode": 15,
+      "versionCode": 20,
       "softwareKeyboardLayoutMode": "resize"
     },
     "web": {
@@ -118,8 +118,8 @@
       }
     },
     "ios": {
-      "bundleIdentifier": "com.manjil.nkeducation.dev",
-      "buildNumber": "16",
+      "bundleIdentifier": "com.nk1steducation.app",
+      "buildNumber": "20",
       "infoPlist": {
         "ITSAppUsesNonExemptEncryption": false
       }

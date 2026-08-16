@@ -17,23 +17,20 @@ const { withAndroidManifest } = require("@expo/config-plugins");
 const REQUIRED_PERMISSIONS = [
   "android.permission.CAMERA",
   "android.permission.RECORD_AUDIO",
-  "android.permission.FOREGROUND_SERVICE",
 ];
 
 /**
  * Foreground-service types/features NK Education does NOT use.
  */
 const REMOVE_PERMISSIONS = [
+  "android.permission.FOREGROUND_SERVICE",
   "android.permission.FOREGROUND_SERVICE_CAMERA",
   "android.permission.FOREGROUND_SERVICE_MICROPHONE",
   "android.permission.FOREGROUND_SERVICE_CONNECTED_DEVICE",
   "android.permission.FOREGROUND_SERVICE_MEDIA_PROJECTION",
   "android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK",
 
-  // Zoom features not used by the student application.
   "android.permission.SYSTEM_ALERT_WINDOW",
-
-  // Legacy storage permissions.
   "android.permission.READ_EXTERNAL_STORAGE",
   "android.permission.WRITE_EXTERNAL_STORAGE",
 ];

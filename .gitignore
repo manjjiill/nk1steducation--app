@@ -44,3 +44,9 @@ yarn-error.*
 *.apk
 
 .env
+
+
+# Android production signing credentials
+credentials.json
+credentials/
+android/app/upload-keystore.jks

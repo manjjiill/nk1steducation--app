@@ -55,8 +55,6 @@ export async function login(input: LoginInput): Promise<User> {
     body: JSON.stringify(input),
   });
 
-  console.log("hii");
-
   const { user, accessToken, refreshToken } = extractAuthData(response);
 
   await saveTokens({

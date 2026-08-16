@@ -1,4 +1,4 @@
-import { ActivityIndicator, Image, Pressable } from "react-native";
+import { ActivityIndicator, Image, Platform, Pressable } from "react-native";
 import { P } from "../ui/Typography";
 import * as Localization from "expo-localization";
 
@@ -17,8 +17,10 @@ export function GoogleButton({
 }: SocialButtonProps) {
   const countryCode = Localization.getLocales()[0]?.regionCode;
 
-  // Hide button if user is not in Nepal
-  if (countryCode !== "NP") {
+  // iOS only:
+  // Hide Google login when device region is outside Nepal.
+  // Android always shows Google login.
+  if (Platform.OS === "ios" && countryCode !== "NP") {
     return null;
   }
 

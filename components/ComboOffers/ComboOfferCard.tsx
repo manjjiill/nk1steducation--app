@@ -88,7 +88,6 @@ export default function ComboOfferCard({ offer }: ComboOfferCardProps) {
       },
     });
   };
-  
 
   /**
    * Same paid-purchase gate
@@ -188,13 +187,13 @@ export default function ComboOfferCard({ offer }: ComboOfferCardProps) {
             Total Combo Price
           </P>
 
-          <View className="mt-2 flex-row flex-wrap items-center gap-3">
+          <View className="mt-2 flex-row w-full flex-wrap items-center gap-5">
             <Text className="text-[2rem] leading-[2.4rem] font-saansBold tracking-tighter text-light-primary">
               {formatPrice(offer.price)}
             </Text>
 
             {offer.originalPrice > offer.price && (
-              <Text className="text-base font-saansMedium text-black/45 line-through">
+              <Text className="text-base font-saansMedium inline-block bg-green-400 text-black/45 line-through">
                 {formatPrice(offer.originalPrice)}
               </Text>
             )}
