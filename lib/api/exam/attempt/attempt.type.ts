@@ -70,14 +70,32 @@ export type GetExamAttemptsResponse = {
   data: ExamAttempt[];
 };
 
-export type GetMyExamAttemptResponse = {
+/*
+ * `serverNow` is the server's time when it answered. `clockOffsetMs` is added
+ * by the app on receipt: server time minus this phone's time, so the exam
+ * timer follows the server's deadline even when the phone's clock is wrong.
+ */
+type ServerClock = {
+  serverNow?: string;
+  clockOffsetMs?: number;
+};
+
+export type GetMyExamAttemptResponse = ServerClock & {
   status: "success" | "fail";
   data: ExamAttempt;
 };
 
-export type StartMyExamAttemptResponse = {
+export type StartMyExamAttemptResponse = ServerClock & {
   status: "success" | "fail";
   data: StartExamAttempt;
+};
+
+export type SaveExamAttemptAnswersResponse = {
+  status: "success" | "fail";
+  data: {
+    savedAt: string;
+    savedCount: number;
+  };
 };
 
 export type SubmitExamAttemptPayload = {

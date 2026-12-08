@@ -1,7 +1,7 @@
 import React from "react";
 import { ImageBackground, Text, View } from "react-native";
 import { FontAwesome6, MaterialIcons } from "@expo/vector-icons";
-const bg = require("../../../../assets/images/podium-background.jpg");
+const bg = require("../../../../assets/images/podium-background.webp");
 
 export type LeaderboardUser = {
   id: string;

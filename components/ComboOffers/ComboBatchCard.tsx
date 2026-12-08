@@ -1,6 +1,8 @@
-import React, { useCallback, useMemo } from "react";
-import { Pressable, Text, View } from "react-native";
+import React, { useCallback, useEffect, useMemo } from "react";
+import { Platform, Pressable, Text, View } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
+import { getLocales } from "expo-localization";
+import { useIAP } from "expo-iap";
 
 import { H2, P } from "@/components/ui/Typography";
 import { FallbackImage } from "@/components/ui/FallbackImage";
@@ -21,10 +23,79 @@ function formatPrice(price: number) {
 export default function ComboBatchCard({ batch }: ComboBatchCardProps) {
   const router = useRouter();
 
-  const subtitlePreview = useMemo(
-    () => richTextToPlainText(batch.subtitle),
-    [batch.subtitle],
+  const isNepalRegion = useMemo(
+    () =>
+      getLocales().some((locale) => locale.regionCode?.toUpperCase() === "NP"),
+    [],
   );
+
+  const useAppleIAP = Platform.OS === "ios" && !isNepalRegion;
+  const useLocalPayment =
+    Platform.OS === "android" || (Platform.OS === "ios" && isNepalRegion);
+
+  const batchId = batch.id || batch._id || "";
+  const appleProductId = batchId ? `batch.${batchId}` : "";
+
+  const actualPrice =
+    batch.actualPrice ?? batch.originalPrice ?? batch.price ?? 0;
+
+  const compactOfferPrice =
+    typeof batch.originalPrice === "number" &&
+    typeof batch.price === "number" &&
+    batch.price >= 0 &&
+    batch.price < batch.originalPrice
+      ? batch.price
+      : undefined;
+
+  const offerPrice = batch.offerPrice ?? compactOfferPrice;
+
+  const hasDiscount =
+    typeof offerPrice === "number" &&
+    offerPrice >= 0 &&
+    offerPrice < actualPrice;
+
+  const displayPrice = hasDiscount ? offerPrice : actualPrice;
+  const isFreeBatch = displayPrice === 0;
+
+  const discountPercentage =
+    hasDiscount && actualPrice > 0
+      ? Math.round(((actualPrice - offerPrice) / actualPrice) * 100)
+      : 0;
+
+  const { connected, products, fetchProducts } = useIAP();
+
+  useEffect(() => {
+    if (!useAppleIAP || isFreeBatch || !connected || !appleProductId) {
+      return;
+    }
+
+    const loadAppleProduct = async () => {
+      try {
+        await fetchProducts({
+          skus: [appleProductId],
+          type: "in-app",
+        });
+      } catch (error) {
+        console.error("Failed to fetch combo batch Apple product:", error);
+      }
+    };
+
+    void loadAppleProduct();
+  }, [useAppleIAP, isFreeBatch, connected, appleProductId, fetchProducts]);
+
+  const appleProduct = useMemo(
+    () => products.find((product) => product.id === appleProductId),
+    [products, appleProductId],
+  );
+
+  const appleDisplayPrice = appleProduct?.displayPrice;
+
+  const subtitlePreview = useMemo(
+    () => richTextToPlainText(batch.subtitle ?? batch.description),
+    [batch.description, batch.subtitle],
+  );
+
+  const image = batch.image ?? batch.thumbnail;
 
   const openBatchDetails = useCallback(() => {
     if (!batch.slug) {
@@ -32,7 +103,7 @@ export default function ComboBatchCard({ batch }: ComboBatchCardProps) {
     }
 
     router.push({
-      pathname: "/(tabs)/batches/[slug]",
+      pathname: "/batches/[slug]",
 
       params: {
         slug: batch.slug,
@@ -64,9 +135,9 @@ export default function ComboBatchCard({ batch }: ComboBatchCardProps) {
     >
       <View pointerEvents="none">
         {/* IMAGE */}
-        {batch.image ? (
+        {image ? (
           <FallbackImage
-            uri={batch.image}
+            uri={image}
             containerClassName="w-full aspect-video overflow-hidden rounded-xl bg-black/5"
             imageClassName="w-full h-full"
             resizeMode="cover"
@@ -98,15 +169,41 @@ export default function ComboBatchCard({ batch }: ComboBatchCardProps) {
             </P>
           ) : null}
 
-          <View className="mt-5">
-            <P className="!text-[.8rem] !font-saansSemiBold uppercase tracking-wider !text-black/60">
-              Batch Price
-            </P>
+          {!isFreeBatch ? (
+            <View className="mt-5 flex-row items-end justify-between gap-3">
+              <View className="flex-1">
+                <P className="!text-[.8rem] !font-saansSemiBold uppercase tracking-wider !text-black/60">
+                  {useLocalPayment ? "Batch Price" : "App Store Price"}
+                </P>
 
-            <Text className="!text-[2rem] !font-saansHeavy tracking-tighter !text-light-primary">
-              {formatPrice(batch.price)}
-            </Text>
-          </View>
+                {useLocalPayment ? (
+                  <View className="mt-1 flex-row flex-wrap items-center gap-2">
+                    <Text className="text-[2rem] font-saansHeavy tracking-tighter text-light-primary">
+                      {formatPrice(displayPrice)}
+                    </Text>
+
+                    {hasDiscount ? (
+                      <Text className="text-sm font-saansMedium text-black/45 line-through">
+                        {formatPrice(actualPrice)}
+                      </Text>
+                    ) : null}
+                  </View>
+                ) : (
+                  <Text className="mt-1 text-[2rem] font-saansHeavy tracking-tighter text-light-primary">
+                    {appleDisplayPrice ?? "Loading..."}
+                  </Text>
+                )}
+              </View>
+
+              {useLocalPayment && hasDiscount ? (
+                <View className="mb-1 rounded-md bg-[#DFF1E4] px-2.5 py-2">
+                  <P className="text-sm !font-saansSemiBold !text-green-700">
+                    {discountPercentage}% Off
+                  </P>
+                </View>
+              ) : null}
+            </View>
+          ) : null}
         </View>
       </View>
     </Pressable>

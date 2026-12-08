@@ -74,6 +74,26 @@ module.exports = function withNetworkConfig(config) {
 
       fs.copyFileSync(sourceFile, targetFile);
 
+      // Debug resources override main resources, allowing Metro on any LAN IP.
+      // Release builds keep the HTTPS-only config above.
+      const debugConfig = `<?xml version="1.0" encoding="utf-8"?>
+<network-security-config>
+    <base-config cleartextTrafficPermitted="true">
+        <trust-anchors>
+            <certificates src="system" />
+        </trust-anchors>
+    </base-config>
+</network-security-config>
+`;
+      for (const variant of ["debug", "debugOptimized"]) {
+        const debugDirectory = path.join(
+          config.modRequest.platformProjectRoot,
+          "app", "src", variant, "res", "xml",
+        );
+        fs.mkdirSync(debugDirectory, { recursive: true });
+        fs.writeFileSync(path.join(debugDirectory, "network_security_config.xml"), debugConfig);
+      }
+
       console.log(`[withNetworkConfig] Copied network config to ${targetFile}`);
 
       return config;
@@ -82,5 +102,3 @@ module.exports = function withNetworkConfig(config) {
 
   return config;
 };
-
-// helo

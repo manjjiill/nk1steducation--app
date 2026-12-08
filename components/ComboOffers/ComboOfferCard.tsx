@@ -1,22 +1,58 @@
-import React from "react";
-import { Pressable, Text, View } from "react-native";
+import React, { useEffect, useMemo } from "react";
+import { Platform, Pressable, Text, View } from "react-native";
+
 import { Ionicons } from "@expo/vector-icons";
+import { getLocales } from "expo-localization";
+import Toast from "react-native-toast-message";
+import { router } from "expo-router";
 
 import { H2, P } from "@/components/ui/Typography";
 
 import type { ComboOffer } from "@/lib/api/comboOffer/comboOffer.type";
-import ComboBatchCard from "./ComboBatchCard";
-import Toast from "react-native-toast-message";
-import { router } from "expo-router";
+
+import ComboItemList from "./ComboItemList";
+
 import { useEnrollmentGate } from "@/hooks/useEnrollmentGate";
+
 import { useAuth } from "@/lib/api/auth/auth.hook";
+
+import { useAppleStore } from "@/providers/AppleStoreProvider";
 
 type ComboOfferCardProps = {
   offer: ComboOffer;
 };
 
-function formatPrice(price: number) {
+type AppleProductType = "BATCH" | "COMBO";
+
+/**
+ * ---------------------------------------------------------
+ * FORMATTING
+ * ---------------------------------------------------------
+ */
+
+function formatNpr(price: number) {
   return `रु ${price.toLocaleString("en-IN")}`;
+}
+
+/**
+ * ---------------------------------------------------------
+ * APPLE PRODUCT ID
+ * ---------------------------------------------------------
+ *
+ * Stable because it uses
+ * the MongoDB document ID.
+ *
+ * BATCH:
+ * batch.69d3e6c31eda02446b2f8f17
+ *
+ * COMBO:
+ * combo.6a76905d9ed77cb1c5bce035
+ */
+
+function getAppleProductId(productType: AppleProductType, productId: string) {
+  const prefix = productType === "BATCH" ? "batch" : "combo";
+
+  return `${prefix}.${productId}`;
 }
 
 export default function ComboOfferCard({ offer }: ComboOfferCardProps) {
@@ -26,20 +62,194 @@ export default function ComboOfferCard({ offer }: ComboOfferCardProps) {
 
   const enrollmentGate = useEnrollmentGate();
 
-  const savings = Math.max(offer.originalPrice - offer.price, 0);
+  /**
+   * ---------------------------------------------------------
+   * REGION / PAYMENT ROUTING
+   * ---------------------------------------------------------
+   *
+   * KEEP YOUR EXISTING LOGIC.
+   *
+   * Android
+   * -> local payment
+   *
+   * iOS + Nepal
+   * -> local payment
+   *
+   * iOS + outside Nepal
+   * -> Apple IAP
+   */
 
-  const discountPercentage =
-    offer.originalPrice > 0
-      ? Math.round((savings / offer.originalPrice) * 100)
-      : 0;
+  const isNepalRegion = useMemo(() => {
+    return getLocales().some(
+      (locale) => locale.regionCode?.toUpperCase() === "NP",
+    );
+  }, []);
+
+  const useAppleIAP = Platform.OS === "ios" && !isNepalRegion;
+
+  const useLocalPayment =
+    Platform.OS === "android" || (Platform.OS === "ios" && isNepalRegion);
+
+  /**
+   * ---------------------------------------------------------
+   * SHARED APPLE STORE
+   * ---------------------------------------------------------
+   *
+   * IMPORTANT:
+   *
+   * We DO NOT call useIAP()
+   * inside this component anymore.
+   *
+   * AppleStoreProvider owns the
+   * StoreKit connection and loads
+   * all products once.
+   */
+
+  const {
+    enabled: appleStoreEnabled,
+
+    connected,
+
+    products,
+
+    isFetchingProducts,
+
+    hasFetchedProducts,
+
+    productLoadError,
+
+    refreshProducts,
+  } = useAppleStore();
+
+  /**
+   * ---------------------------------------------------------
+   * APPLE PRODUCT ID
+   * ---------------------------------------------------------
+   */
+
+  const appleProductId = useMemo(
+    () => getAppleProductId("COMBO", offer.id),
+    [offer.id],
+  );
+
+  /**
+   * ---------------------------------------------------------
+   * FIND STOREKIT PRODUCT
+   * ---------------------------------------------------------
+   */
+
+  const appleProduct = useMemo(
+    () => products.find((product) => product.id === appleProductId),
+    [products, appleProductId],
+  );
+
+  /**
+   * Actual localized
+   * App Store price.
+   *
+   * Examples:
+   *
+   * $7.99
+   * £6.99
+   * €7.99
+   */
+
+  const appleDisplayPrice = appleProduct?.displayPrice;
+
+  /**
+   * ---------------------------------------------------------
+   * APPLE PRICE STATE
+   * ---------------------------------------------------------
+   *
+   * We must distinguish:
+   *
+   * 1. Still loading.
+   *
+   * 2. Loading completed,
+   *    but Apple did not
+   *    return the SKU.
+   *
+   * This prevents the
+   * infinite "Loading..."
+   * problem Apple reported.
+   */
+
+  const isApplePriceLoading =
+    useAppleIAP && (isFetchingProducts || !hasFetchedProducts);
+
+  const isAppleProductUnavailable =
+    useAppleIAP && hasFetchedProducts && !isFetchingProducts && !appleProduct;
+
+  const applePriceText =
+    appleDisplayPrice ?? (isApplePriceLoading ? "Loading..." : "Unavailable");
+
+  /**
+   * ---------------------------------------------------------
+   * DEBUGGING
+   * ---------------------------------------------------------
+   *
+   * Useful when checking
+   * Console.app / TestFlight.
+   */
+
+  useEffect(() => {
+    if (!useAppleIAP) {
+      return;
+    }
+
+    console.log("[Combo IAP]", {
+      appleStoreEnabled,
+
+      connected,
+
+      comboId: offer.id,
+
+      requestedProductId: appleProductId,
+
+      appleDisplayPrice,
+
+      isFetchingProducts,
+
+      hasFetchedProducts,
+
+      productLoadError,
+
+      availableProducts: products.map((product) => ({
+        id: product.id,
+
+        displayPrice: product.displayPrice,
+      })),
+    });
+  }, [
+    useAppleIAP,
+    appleStoreEnabled,
+    connected,
+    offer.id,
+    appleProductId,
+    appleDisplayPrice,
+    isFetchingProducts,
+    hasFetchedProducts,
+    productLoadError,
+    products,
+  ]);
+
+  /**
+   * ---------------------------------------------------------
+   * LOCAL PRICING
+   * ---------------------------------------------------------
+   */
+
+  const savings = Math.max(offer.originalPrice - offer.price, 0);
 
   const canPurchase =
     offer.type === "batch" && items.length >= 2 && offer.price > 0;
 
   /**
-   * Same authentication behavior
-   * as BatchCard.
+   * ---------------------------------------------------------
+   * AUTH
+   * ---------------------------------------------------------
    */
+
   const requireAuthentication = () => {
     if (user) {
       return true;
@@ -59,24 +269,28 @@ export default function ComboOfferCard({ offer }: ComboOfferCardProps) {
   };
 
   /**
-   * Navigate to combo checkout.
-   *
-   * We only send display information
-   * through route params.
-   *
-   * Backend remains authoritative
-   * for the actual combo price.
+   * ---------------------------------------------------------
+   * LOCAL CHECKOUT
+   * ---------------------------------------------------------
    */
-  const navigateToCheckout = () => {
+
+  const navigateToLocalCheckout = () => {
     router.push({
       pathname: "/checkout/combo/[slug]",
 
       params: {
         /**
-         * We're using the combo ID as
-         * the dynamic route value.
+         * Current combo route
+         * uses ID as slug.
          */
         slug: offer.id,
+
+        /**
+         * MongoDB ID.
+         */
+        id: offer.id,
+
+        productType: "COMBO",
 
         title: offer.title,
 
@@ -90,13 +304,69 @@ export default function ComboOfferCard({ offer }: ComboOfferCardProps) {
   };
 
   /**
-   * Same paid-purchase gate
-   * as BatchCard.
+   * ---------------------------------------------------------
+   * APPLE CHECKOUT
+   * ---------------------------------------------------------
    */
+
+  const navigateToAppleCheckout = () => {
+    console.log("[Combo IAP] Opening checkout:", {
+      comboId: offer.id,
+
+      productId: appleProductId,
+
+      displayPrice: appleDisplayPrice,
+
+      title: offer.title,
+    });
+
+    router.push({
+      pathname: "/checkout/apple/[slug]" as any,
+
+      params: {
+        /**
+         * Navigation identifier.
+         */
+        slug: offer.id,
+
+        /**
+         * MongoDB product ID.
+         */
+        id: offer.id,
+
+        /**
+         * Backend product type.
+         */
+        productType: "COMBO",
+
+        title: offer.title,
+
+        /**
+         * Exact App Store
+         * Connect Product ID.
+         */
+        productId: appleProductId,
+
+        itemCount: String(items.length),
+      },
+    });
+  };
+
+  /**
+   * ---------------------------------------------------------
+   * PURCHASE
+   * ---------------------------------------------------------
+   */
+
   const handlePurchase = () => {
+    /**
+     * Validate combo.
+     */
+
     if (!offer?.id || offer.type !== "batch") {
       Toast.show({
         type: "error",
+
         text1: "Invalid combo offer",
       });
 
@@ -115,113 +385,278 @@ export default function ComboOfferCard({ offer }: ComboOfferCardProps) {
       return;
     }
 
+    if (offer.price <= 0) {
+      Toast.show({
+        type: "error",
+
+        text1: "Invalid combo price",
+      });
+
+      return;
+    }
+
+    /**
+     * User must login.
+     */
+
     if (!requireAuthentication()) {
       return;
     }
 
-    enrollmentGate.continueWithEnrollmentCheck(navigateToCheckout);
+    enrollmentGate.continueWithEnrollmentCheck(() => {
+      /**
+       * ---------------------------------------------
+       * Android OR Nepal iOS
+       * ---------------------------------------------
+       */
+
+      if (useLocalPayment) {
+        navigateToLocalCheckout();
+
+        return;
+      }
+
+      /**
+       * ---------------------------------------------
+       * iOS outside Nepal
+       * ---------------------------------------------
+       */
+
+      if (useAppleIAP) {
+        /**
+         * Provider should be
+         * enabled for this route.
+         */
+
+        if (!appleStoreEnabled) {
+          Toast.show({
+            type: "error",
+
+            text1: "App Store unavailable",
+
+            text2: "Apple purchases are currently unavailable.",
+          });
+
+          return;
+        }
+
+        /**
+         * StoreKit connection
+         * not ready.
+         */
+
+        if (!connected) {
+          Toast.show({
+            type: "error",
+
+            text1: "App Store unavailable",
+
+            text2: "Unable to connect to the App Store. Please try again.",
+          });
+
+          return;
+        }
+
+        /**
+         * Product was not
+         * returned by Apple.
+         *
+         * Do NOT navigate to
+         * broken checkout.
+         *
+         * Trigger one retry.
+         */
+
+        if (!appleProduct) {
+          Toast.show({
+            type: "info",
+
+            text1: "App Store price unavailable",
+
+            text2: "Trying to load the product again.",
+          });
+
+          void refreshProducts();
+
+          return;
+        }
+
+        /**
+         * Everything is ready.
+         */
+
+        navigateToAppleCheckout();
+
+        return;
+      }
+
+      /**
+       * Fallback.
+       */
+
+      Toast.show({
+        type: "error",
+
+        text1: "Payment unavailable",
+
+        text2: "Unable to determine a payment method.",
+      });
+    });
   };
+
+  /**
+   * ---------------------------------------------------------
+   * BUTTON STATE
+   * ---------------------------------------------------------
+   */
+
+  const purchaseButtonDisabled =
+    !canPurchase || isLoadingUser || (useAppleIAP && isApplePriceLoading);
+
+  const purchaseButtonTitle =
+    useAppleIAP && isApplePriceLoading
+      ? "Loading App Store..."
+      : offer.type === "batch"
+        ? "Purchase Batch Combo"
+        : "Coming Soon";
 
   return (
     <View className="relative overflow-hidden rounded-[28px] border border-light-primary/10 bg-white">
       {/* Decorative background */}
+
       <View className="absolute -right-16 -top-16 h-40 w-40 rounded-full bg-light-primary/5" />
 
       <View className="absolute -bottom-20 -left-20 h-48 w-48 rounded-full bg-light-secondary/10" />
 
       <View className="relative z-10 p-5">
         {/* HEADER */}
+
         <View>
-          <H2 className="text-[1.75rem] leading-[2rem] tracking-tighter !font-editorialRegular !text-light-primary">
+          <H2 className="text-[1.35rem] leading-[1.65rem] tracking-tighter !font-editorialRegular !text-light-primary">
             {offer.title}
           </H2>
-
-          {/* BADGES */}
-          <View className="mb-2 flex-row flex-wrap gap-2">
-            <View className="flex-row items-center gap-2 rounded-full bg-light-accent/10 px-3 py-1.5">
-              <Ionicons name="layers-outline" size={15} color="#f64ad2" />
-
-              <P className="!text-[.8rem] leading-[14px] !font-saansSemiBold uppercase tracking-wider !text-light-accent">
-                {items.length} {offer.type === "batch" ? "Batches" : "Courses"}
-              </P>
-            </View>
-
-            {discountPercentage > 0 && (
-              <View className="flex-row items-center gap-2 rounded-full bg-light-primary/10 px-3 py-1.5">
-                <Ionicons name="pricetag-outline" size={15} color="#6d28d9" />
-
-                <P className="!text-[.8rem] leading-[14px] !font-saansBold uppercase tracking-wide !text-light-primary">
-                  {discountPercentage}% Discount
-                </P>
-              </View>
-            )}
-          </View>
-
-          {offer.description ? (
-            <P className="mt-5 mb-3 leading-6 text-black/60">
-              {offer.description}
-            </P>
-          ) : null}
         </View>
 
         {/* ITEMS */}
-        <View className="mt-7">
-          {items.map((item, index) => (
-            <View key={item.id}>
-              <ComboBatchCard batch={item} />
 
-              {index < items.length - 1 && (
-                <View className="relative z-20 h-8 items-center justify-center">
-                  <View className="h-12 w-12 items-center justify-center rounded-full border border-light-primary/10 bg-light-accent">
-                    <Ionicons name="add" size={25} color="#fff" />
-                  </View>
-                </View>
-              )}
-            </View>
-          ))}
+        <View className="mt-7">
+          <ComboItemList items={items} />
         </View>
 
         {/* FOOTER */}
-        <View className="mt-7 border-t border-black/10 border-dashed pt-6">
-          <P className="!text-[.8rem] !font-saansBold uppercase tracking-wider !text-black/60">
-            Total Combo Price
-          </P>
 
-          <View className="mt-2 flex-row w-full flex-wrap items-center gap-5">
-            <Text className="text-[2rem] leading-[2.4rem] font-saansBold tracking-tighter text-light-primary">
-              {formatPrice(offer.price)}
-            </Text>
-
-            {offer.originalPrice > offer.price && (
-              <Text className="text-base font-saansMedium inline-block bg-green-400 text-black/45 line-through">
-                {formatPrice(offer.originalPrice)}
+        <View className="mt-7 border-t border-black/10 border-dashed pt-5">
+          <View className="flex-row items-end justify-between gap-3">
+            <View className="flex-1">
+              <Text className="font-saansSemiBold text-[.7rem] uppercase tracking-widest text-black/50">
+                Combo price
               </Text>
-            )}
+
+              {/**
+               * -----------------------------------------
+               * LOCAL PAYMENT
+               * -----------------------------------------
+               */}
+
+              {useLocalPayment ? (
+                <View className="mt-0.5 flex-row flex-wrap items-baseline gap-x-2.5">
+                  {/*
+                    No tabular figures: they give the comma a full digit's
+                    width, which opens a gap inside the number.
+                  */}
+                  <Text
+                    className="font-saansBold text-[1.75rem] text-light-primary"
+                    style={{ letterSpacing: -1.2 }}
+                  >
+                    {formatNpr(offer.price)}
+                  </Text>
+
+                  {offer.originalPrice > offer.price ? (
+                    <Text className="font-saansMedium text-sm text-black/40 line-through">
+                      {formatNpr(offer.originalPrice)}
+                    </Text>
+                  ) : null}
+                </View>
+              ) : (
+                /**
+                 * ---------------------------------------
+                 * APPLE PAYMENT
+                 * ---------------------------------------
+                 *
+                 * StoreKit localized
+                 * price is the source
+                 * of truth.
+                 */
+                <View className="mt-0.5">
+                  <Text
+                    className="font-saansBold text-[1.75rem] text-light-primary"
+                    style={{ letterSpacing: -1.2 }}
+                  >
+                    {applePriceText}
+                  </Text>
+
+                  <Text className="mt-0.5 text-[10px] font-saansMedium uppercase tracking-tight text-black/50">
+                    {isAppleProductUnavailable
+                      ? "Tap purchase to retry"
+                      : "App Store Price"}
+                  </Text>
+                </View>
+              )}
+            </View>
+
+            {/**
+             * Monetary savings only
+             * apply to local/NPR
+             * checkout.
+             */}
+
+            {useLocalPayment && savings > 0 ? (
+              <View className="mb-1.5 rounded-full bg-green-100 px-3 py-1.5">
+                <Text className="font-saansSemiBold text-xs text-green-700">
+                  Save {formatNpr(savings)}
+                </Text>
+              </View>
+            ) : null}
           </View>
 
-          {savings > 0 && (
-            <View className="mt-3 self-start rounded-lg bg-green-100 px-3 py-2">
-              <P className="text-sm !font-saansSemiBold !text-green-700">
-                Save {formatPrice(savings)}
-              </P>
-            </View>
-          )}
+          {/* PURCHASE BUTTON */}
 
           <Pressable
-            disabled={!canPurchase || isLoadingUser}
+            disabled={purchaseButtonDisabled}
             onPress={handlePurchase}
-            className={`mt-6 w-full items-center justify-center rounded-xl py-4 ${
-              canPurchase && !isLoadingUser ? "bg-light-primary" : "bg-black/10"
+            className={`mt-5 w-full items-center justify-center rounded-xl py-3 ${
+              !purchaseButtonDisabled ? "bg-light-primary" : "bg-black/10"
             }`}
           >
             <P
-              className={`!font-saansBold uppercase tracking-wide ${
-                canPurchase && !isLoadingUser ? "!text-white" : "!text-black/40"
+              className={`!text-[.85rem] !font-saansBold uppercase tracking-wide ${
+                !purchaseButtonDisabled ? "!text-white" : "!text-black/40"
               }`}
             >
-              {offer.type === "batch" ? "Purchase Batch Combo" : "Coming Soon"}
+              {purchaseButtonTitle}
             </P>
           </Pressable>
+
+          {/**
+           * Optional visible error.
+           *
+           * We intentionally don't
+           * show raw StoreKit error
+           * strings to users.
+           */}
+
+          {useAppleIAP && productLoadError ? (
+            <Pressable
+              className="mt-3 items-center"
+              onPress={() => {
+                void refreshProducts();
+              }}
+            >
+              <P className="!text-sm !font-saansSemiBold !text-light-primary">
+                Retry App Store
+              </P>
+            </Pressable>
+          ) : null}
         </View>
       </View>
     </View>

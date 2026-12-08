@@ -18,7 +18,7 @@ import { showErrorToast } from "../../utils/showErrorToast";
 import ProfileImageUploader from "../../components/ProfilePage/ProfileImageUploader";
 import { ConfirmationModal } from "../../components/ui/ConfirmationModal";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { PullToRefresh } from "@/components/ui/PullToRefresh";
+import { PullToRefreshFlatList } from "@/components/ui/PullToRefresh";
 
 type MenuItem =
   | {
@@ -76,11 +76,11 @@ export default function ProfileScreen() {
   const insets = useSafeAreaInsets();
 
   const ANDROID_PACKAGE_NAME = "com.nk1steducation.app";
-  const IOS_APP_ID = "YOUR_APP_STORE_ID";
+  const IOS_APP_ID = "6804985531";
   const ANDROID_STORE_URL = `https://play.google.com/store/apps/details?id=${ANDROID_PACKAGE_NAME}`;
   const IOS_STORE_URL = `https://apps.apple.com/app/id${IOS_APP_ID}`;
   const ANDROID_MARKET_URL = `market://details?id=${ANDROID_PACKAGE_NAME}`;
-  const IOS_REVIEW_URL = `itms-apps://itunes.apple.com/app/id${IOS_APP_ID}?action=write-review`;
+  const IOS_REVIEW_URL = `${IOS_STORE_URL}?action=write-review`;
 
   const {
     user,
@@ -89,14 +89,9 @@ export default function ProfileScreen() {
     isLoggingOut,
     updateProfile,
     isUpdatingProfile,
-    refetchUser,
   } = useAuth();
 
   const [logoutModalVisible, setLogoutModalVisible] = useState(false);
-
-  const handleRefresh = async () => {
-    await refetchUser?.();
-  };
 
   const handleLogout = async () => {
     try {
@@ -136,11 +131,9 @@ export default function ProfileScreen() {
   const handleRateApp = async () => {
     try {
       if (Platform.OS === "android") {
-        const canOpenMarket = await Linking.canOpenURL(ANDROID_MARKET_URL);
-
-        if (canOpenMarket) {
+        try {
           await Linking.openURL(ANDROID_MARKET_URL);
-        } else {
+        } catch {
           await Linking.openURL(ANDROID_STORE_URL);
         }
 
@@ -148,24 +141,7 @@ export default function ProfileScreen() {
       }
 
       if (Platform.OS === "ios") {
-        if (!IOS_APP_ID || IOS_APP_ID === "YOUR_APP_STORE_ID") {
-          Toast.show({
-            type: "info",
-            text1: "Coming soon",
-            text2:
-              "Rating will be available when the app is published on the App Store.",
-          });
-
-          return;
-        }
-
-        const canOpenReview = await Linking.canOpenURL(IOS_REVIEW_URL);
-
-        if (canOpenReview) {
-          await Linking.openURL(IOS_REVIEW_URL);
-        } else {
-          await Linking.openURL(IOS_STORE_URL);
-        }
+        await Linking.openURL(IOS_REVIEW_URL);
       }
     } catch (error) {
       showErrorToast(error, "Unable to open app store");
@@ -198,98 +174,109 @@ export default function ProfileScreen() {
 
   return (
     <View className="bg-white flex-1">
-      <PullToRefresh
-        onRefresh={handleRefresh}
-        contentContainerStyle={{
-          paddingBottom: insets.bottom,
-        }}
-        contentContainerClassName="flex-grow"
-      >
-        <PageBanner>
-          <View className="flex flex-col items-center">
-            <H1 className="font-editorialRegular !text-[2rem] tracking-tight">
-              Profile
-            </H1>
+      <PullToRefreshFlatList
+        data={["profile"]}
+        keyExtractor={(item) => item}
+        renderItem={() => (
+          <>
+            <PageBanner>
+              <View className="flex flex-col items-center">
+                <H1 className="font-editorialRegular !text-[2rem] tracking-tight">
+                  Profile
+                </H1>
 
-            <ProfileImageUploader
-              name={user?.name}
-              photo={user?.photo}
-              isUploading={isUpdatingProfile}
-              onUpload={updateProfile}
-            />
+                <ProfileImageUploader
+                  name={user?.name}
+                  photo={user?.photo}
+                  isUploading={isUpdatingProfile}
+                  onUpload={updateProfile}
+                />
 
-            <View className="mt-6 items-center">
-              <H2 className="text-2xl tracking-tight font-editorialRegular">
-                {user?.name || "User"}
-              </H2>
-              <P className="text-black/60 leading-[1] text-lg">
-                {user?.email || ""}
-              </P>
+                <View className="mt-6 items-center">
+                  <H2 className="text-2xl tracking-tight font-editorialRegular">
+                    {user?.name || "User"}
+                  </H2>
+                  <P className="text-black/60 leading-[1] text-lg">
+                    {user?.email || ""}
+                  </P>
+                </View>
+
+                {user?.phone ? (
+                  <P className="text-black/50 leading-[1] text-base mt-2">
+                    {user.phone}
+                  </P>
+                ) : null}
+              </View>
+            </PageBanner>
+
+            <View className="mt-6 px-6">
+              <View className="rounded-2xl bg-gray-100 overflow-hidden">
+                {menus.map((item, index) => {
+                  const isLast = index === menus.length - 1;
+
+                  return (
+                    <Pressable
+                      onPress={() => handleMenuPress(item)}
+                      key={index}
+                      className={`flex-row items-center justify-between px-4 pl-5 py-5 ${
+                        !isLast ? "border-b border-black/5" : ""
+                      }`}
+                    >
+                      <View className="flex-row items-center gap-3">
+                        <Ionicons
+                          name={item.icon as any}
+                          size={20}
+                          color="#333"
+                        />
+                        <P className="text-xl font-saansSemiBold text-gray-900">
+                          {item.label}
+                        </P>
+                      </View>
+
+                      <Ionicons name="chevron-forward" size={18} color="#000" />
+                    </Pressable>
+                  );
+                })}
+              </View>
             </View>
 
-            {user?.phone ? (
-              <P className="text-black/50 leading-[1] text-base mt-2">
-                {user.phone}
-              </P>
-            ) : null}
-          </View>
-        </PageBanner>
+            <View className="mt-[2.5rem] mb-[15rem] flex flex-row items-center justify-center">
+              <Pressable
+                onPress={() => setLogoutModalVisible(true)}
+                disabled={isLoggingOut}
+                className="w-auto h-11 px-5 rounded-full bg-red-500 flex flex-row gap-2.5 items-center justify-center"
+              >
+                <Text className="text-white text-sm font-saansSemiBold uppercase tracking-tight">
+                  Logout
+                </Text>
+                <Ionicons
+                  name="log-out-outline"
+                  size={17}
+                  color={isLoggingOut ? "#999" : "#fff"}
+                />
+              </Pressable>
+            </View>
+          </>
+        )}
+        minimumRefreshDurationMs={1100}
+        indicatorTopOffset={insets.top + 10}
+        showsVerticalScrollIndicator={false}
+        contentContainerStyle={{
+          paddingBottom: insets.bottom,
+          flexGrow: 1,
+        }}
+      />
 
-        <View className="mt-6 px-6">
-          <View className="rounded-2xl bg-gray-100 overflow-hidden">
-            {menus.map((item, index) => {
-              const isLast = index === menus.length - 1;
-
-              return (
-                <Pressable
-                  onPress={() => handleMenuPress(item)}
-                  key={index}
-                  className={`flex-row items-center justify-between px-4 pl-5 py-5 ${
-                    !isLast ? "border-b border-black/5" : ""
-                  }`}
-                >
-                  <View className="flex-row items-center gap-3">
-                    <Ionicons name={item.icon as any} size={20} color="#333" />
-                    <P className="text-xl font-saansSemiBold text-gray-900">
-                      {item.label}
-                    </P>
-                  </View>
-
-                  <Ionicons name="chevron-forward" size={18} color="#000" />
-                </Pressable>
-              );
-            })}
-          </View>
-        </View>
-
-        <View className="mt-[2.5rem] mb-[15rem] flex flex-row items-center justify-center">
-          <Pressable
-            onPress={() => setLogoutModalVisible(true)}
-            disabled={isLoggingOut}
-            className="w-auto h-11 px-5 rounded-full bg-red-500 flex flex-row gap-2.5 items-center justify-center"
-          >
-            <Text className="text-white text-sm font-saansSemiBold uppercase tracking-tight">
-              Logout
-            </Text>
-            <Ionicons
-              name="log-out-outline"
-              size={17}
-              color={isLoggingOut ? "#999" : "#fff"}
-            />
-          </Pressable>
-        </View>
-
-        <ConfirmationModal
-          visible={logoutModalVisible}
-          title="Logout"
-          description="Are you sure you want to log out?"
-          confirmText="Logout"
-          cancelText="Cancel"
-          confirmLoading={isLoggingOut}
-          onClose={() => setLogoutModalVisible(false)}
-          onConfirm={handleLogout}
-        />
-      </PullToRefresh>
+      <ConfirmationModal
+        visible={logoutModalVisible}
+        title="Logout"
+        description="Are you sure you want to log out?"
+        confirmText="Logout"
+        cancelText="Cancel"
+        confirmLoading={isLoggingOut}
+        onClose={() => setLogoutModalVisible(false)}
+        onConfirm={handleLogout}
+      />
     </View>
   );
 }

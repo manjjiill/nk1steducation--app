@@ -8,6 +8,7 @@ import { Modal, Pressable, View } from "react-native";
 import { useState } from "react";
 import { Ionicons } from "@expo/vector-icons";
 import { P } from "./Typography";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 export type SelectOption = {
   label: string;
@@ -32,6 +33,7 @@ export function Select<T extends FieldValues>({
   className = "",
 }: SelectProps<T>) {
   const [open, setOpen] = useState(false);
+  const insets = useSafeAreaInsets();
 
   return (
     <Controller
@@ -86,7 +88,12 @@ export function Select<T extends FieldValues>({
                 onPress={() => setOpen(false)}
                 className="flex-1 bg-black/40 justify-end"
               >
-                <Pressable className="bg-white rounded-t-3xl p-5">
+                <Pressable
+                  className="bg-white rounded-t-3xl px-5 pt-5"
+                  style={{
+                    paddingBottom: Math.max(insets.bottom, 20),
+                  }}
+                >
                   <P className="text-lg font-saansMedium mb-4">
                     {label || placeholder}
                   </P>

@@ -1,8 +1,9 @@
-import React, { useEffect } from "react";
+import React, { useEffect, type RefObject } from "react";
 import ImageUpload, { PickedImage } from "@/components/ui/ImageUpload";
 import RichTextEditor from "@/components/ui/RichTextEditor";
 import { Pressable, View } from "react-native";
 import { Controller, useForm } from "react-hook-form";
+import type { RichEditor } from "react-native-pell-rich-editor";
 import { z } from "zod";
 import { zodResolver } from "@hookform/resolvers/zod";
 import Toast from "react-native-toast-message";
@@ -10,6 +11,7 @@ import Toast from "react-native-toast-message";
 import { Button } from "@/components/ui/Button";
 import { P } from "@/components/ui/Typography";
 import { Select } from "@/components/ui/Select";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 export type DiscussionType = "academic" | "non_academic";
 
@@ -51,6 +53,9 @@ type DiscussionPostFormProps = {
   isSubmitting?: boolean;
   onSubmit: (values: DiscussionFormValues) => void | Promise<void>;
   onCancel?: () => void;
+  onContentFocus?: () => void;
+  contentEditorRef?: RefObject<RichEditor | null>;
+  contentEditorContainerRef?: RefObject<View | null>;
 };
 
 const discussionTypeOptions = [
@@ -70,7 +75,12 @@ const DiscussionPostForm = ({
   isSubmitting = false,
   onSubmit,
   onCancel,
+  onContentFocus,
+  contentEditorRef,
+  contentEditorContainerRef,
 }: DiscussionPostFormProps) => {
+  const insets = useSafeAreaInsets();
+
   const {
     control,
     handleSubmit,
@@ -103,7 +113,6 @@ const DiscussionPostForm = ({
   };
 
   const handleInvalidSubmit = (formErrors: typeof errors) => {
-
     const firstError =
       formErrors.type?.message ||
       formErrors.content?.message ||
@@ -117,7 +126,11 @@ const DiscussionPostForm = ({
   };
 
   return (
-    <View>
+    <View
+      style={{
+        paddingBottom: insets.bottom + 24,
+      }}
+    >
       <Select
         control={control}
         name="type"
@@ -136,6 +149,9 @@ const DiscussionPostForm = ({
           name="content"
           label="Content"
           placeholder="Write your discussion..."
+          onFocus={onContentFocus}
+          editorRef={contentEditorRef}
+          editorContainerRef={contentEditorContainerRef}
         />
       </View>
 

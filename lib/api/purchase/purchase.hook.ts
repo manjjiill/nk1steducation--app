@@ -30,9 +30,10 @@ export function useCreatePurchase() {
 
     onSuccess: async (result) => {
       /*
-       * No paymentData means the purchase was free.
+       * Free and COD orders have no online payment data.
        */
       if (!result.paymentData) {
+        await queryClient.invalidateQueries({ queryKey: ["store-books"] });
         await Promise.all([
           queryClient.invalidateQueries({
             queryKey: ["batches"],

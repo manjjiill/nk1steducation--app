@@ -1,12 +1,13 @@
+import { BackButton } from "@/components/ui/StickyBackButton";
 import React from "react";
 import YoutubePlayer from "../components/ui/YoutubePlayer";
-import { Pressable, Text, View } from "react-native";
+import { Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
-import { MaterialIcons } from "@expo/vector-icons";
-import { useLocalSearchParams, useRouter } from "expo-router";
+import { useLocalSearchParams } from "expo-router";
+import { goBackOr } from "@/lib/navigation/goBack";
+import { useTrackBatchItem } from "@/lib/batch/lastPage";
 
 const VideoPlayerScreen = () => {
-  const router = useRouter();
   const params = useLocalSearchParams();
 
   const title = Array.isArray(params.title) ? params.title[0] : params.title;
@@ -14,12 +15,21 @@ const VideoPlayerScreen = () => {
     ? params.videoId[0]
     : params.videoId;
 
+  // Remembered as the batch's last page when opened from a batch.
+  useTrackBatchItem("video", videoId, title);
+
   if (!videoId) {
     return (
-      <SafeAreaView className="flex-1 bg-white items-center justify-center px-6">
-        <Text className="text-base font-saansMedium text-light-primary">
-          Video not found.
-        </Text>
+      <SafeAreaView className="flex-1 bg-white">
+        <View className="px-4 py-3">
+          <BackButton onPress={() => goBackOr()} />
+        </View>
+
+        <View className="flex-1 items-center justify-center px-6">
+          <Text className="text-base font-saansMedium text-light-primary">
+            Video not found.
+          </Text>
+        </View>
       </SafeAreaView>
     );
   }
@@ -27,9 +37,7 @@ const VideoPlayerScreen = () => {
   return (
     <SafeAreaView className="flex-1 bg-white">
       <View className="flex-row items-center gap-x-3 border-b border-black/10 px-4 py-3">
-        <Pressable onPress={() => router.back()}>
-          <MaterialIcons name="arrow-back" size={24} color="#111827" />
-        </Pressable>
+        <BackButton onPress={() => goBackOr()} />
 
         <View className="flex-1">
           <Text

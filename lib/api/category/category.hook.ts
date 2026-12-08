@@ -11,10 +11,12 @@ export function useCategories() {
   } = useQuery({
     queryKey: ["categories"],
     queryFn: getCategories,
-    staleTime: 1000 * 60 * 60 * 24,
+    staleTime: 1000 * 60 * 30,
     gcTime: 1000 * 60 * 60 * 24,
     retry: false,
-    refetchOnWindowFocus: false,
+    refetchOnMount: "always",
+    refetchOnReconnect: "always",
+    refetchOnWindowFocus: true,
   });
 
   return {

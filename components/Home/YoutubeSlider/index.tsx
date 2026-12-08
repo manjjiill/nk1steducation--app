@@ -14,6 +14,7 @@ import { H2, P } from "@/components/ui/Typography";
 import { useAuth } from "@/lib/api/auth/auth.hook";
 
 import Card from "./Card";
+import { useScreenFocused } from "@/hooks/useScreenFocused";
 
 export type YouTubeChannel = {
   name: string;
@@ -59,6 +60,7 @@ export function YouTubeChannelSlider() {
   const { user } = useAuth();
   const router = useRouter();
 
+  const isScreenFocused = useScreenFocused();
   const [index, setIndex] = useState(0);
 
   const scrollXIndex = useRef(new Animated.Value(0)).current;
@@ -102,12 +104,15 @@ export function YouTubeChannelSlider() {
 
   // Auto change every 3 seconds
   useEffect(() => {
+    // Paused while the home screen is hidden behind another tab or screen.
+    if (!isScreenFocused) return;
+
     const interval = setInterval(() => {
       next();
     }, 3000);
 
     return () => clearInterval(interval);
-  }, [next]);
+  }, [next, isScreenFocused]);
 
   return (
     <View className="w-full items-center">
@@ -154,6 +159,12 @@ export function YouTubeChannelSlider() {
             >
               {channels.map((item, itemIndex) => {
                 const inputRange = [itemIndex - 1, itemIndex, itemIndex + 1];
+                const directDistance = Math.abs(index - itemIndex);
+                const circularDistance = Math.min(
+                  directDistance,
+                  channels.length - directDistance,
+                );
+                const shouldMountCard = circularDistance <= 1;
 
                 const translateX = scrollXAnimated.interpolate({
                   inputRange,
@@ -198,9 +209,11 @@ export function YouTubeChannelSlider() {
                       transform: [{ translateX }, { translateY }, { scale }],
                     }}
                   >
-                    <View className="w-full h-full">
-                      <Card channel={item} />
-                    </View>
+                    {shouldMountCard ? (
+                      <View className="w-full h-full">
+                        <Card channel={item} />
+                      </View>
+                    ) : null}
                   </Animated.View>
                 );
               })}

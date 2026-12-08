@@ -6,7 +6,15 @@ import React, {
   useRef,
   useState,
 } from "react";
-import { InteractionManager, ScrollView, Text, View } from "react-native";
+import {
+  ActivityIndicator,
+  AppState,
+  InteractionManager,
+  ScrollView,
+  Text,
+  View,
+} from "react-native";
+import { useQueryClient } from "@tanstack/react-query";
 
 import { ExamAccessState } from "./Tabs";
 import QuestionCard from "../../../Cards/Question";
@@ -17,7 +25,7 @@ import type {
   ExamQuestion,
 } from "../../../../lib/api/exam/exam.type";
 import NoResults from "../../../ui/NoResults";
-import { StickyNavigatorConfig } from "../../../../app/(tabs)/batches/details/[slug]/exams/[examId]";
+import { StickyNavigatorConfig } from "../../../../app/(detail)/batches/details/[slug]/exams/[examId]";
 import {
   useStartExamAttempt,
   useSubmitExamAttempt,
@@ -27,14 +35,25 @@ import ExamStateCard from "./ExamState";
 import type { ExamAttempt } from "@/lib/api/exam/attempt/attempt.type";
 import { ConfirmationModal } from "@/components/ui/ConfirmationModal";
 import { formatExamTimer } from "@/utils/examTimer";
+import { useExamCountdown } from "@/hooks/useExamCountdown";
+import { saveExamAttemptAnswers } from "@/lib/api/exam/attempt/attempt.api";
+import { ApiError } from "@/lib/api/client";
+import {
+  clearExamAnswerDraft,
+  loadExamAnswerDraft,
+  saveExamAnswerDraft,
+} from "@/lib/exam/answerDraft";
 
 type Props = {
   exam: ExamType;
   state: ExamAccessState;
   attempt?: ExamAttempt | null;
+  /** The attempt's deadline on this phone's clock, or null when unknown. */
+  deadlineMs: number | null;
   scrollRef: React.RefObject<ScrollView | null>;
   scrollYRef: React.MutableRefObject<number>;
-  scrollY: number;
+  /** True once the page is scrolled past the banner. */
+  isPastHeader: boolean;
   onStickyConfigChange: (config: StickyNavigatorConfig | null) => void;
   onStickySelectChange: (handler: ((index: number) => void) | null) => void;
   onSubmitChange?: (handler: (() => void) | null) => void;
@@ -43,6 +62,30 @@ type Props = {
 const INITIAL_QUESTION_RENDER_COUNT = 4;
 const QUESTION_RENDER_BATCH_SIZE = 4;
 const QUESTION_RENDER_BATCH_DELAY = 60;
+
+/** How long after the last pick the answers are sent to the server. */
+const ANSWER_SAVE_DELAY_MS = 1500;
+/** How long to wait before trying again after a failed save or submit. */
+const RETRY_DELAY_MS = 8000;
+
+/** The answers the server already holds for a running attempt. */
+function getServerSavedAnswers(attempt?: ExamAttempt | null) {
+  const saved: Record<string, string> = {};
+
+  for (const answer of attempt?.answers ?? []) {
+    const question: unknown = answer.question;
+    const questionId =
+      typeof question === "string"
+        ? question
+        : ((question as { _id?: string } | null)?._id ?? "");
+
+    if (questionId && answer.selectedOption) {
+      saved[questionId] = answer.selectedOption;
+    }
+  }
+
+  return saved;
+}
 
 function getQuestionId(question: ExamQuestion) {
   return question._id || question.id || "";
@@ -66,26 +109,16 @@ function getCorrectOptionId(question: ExamQuestion) {
   );
 }
 
-function ExamTimer({ durationMinutes }: { durationMinutes: number }) {
-  const [remainingSeconds, setRemainingSeconds] = useState(
-    durationMinutes * 60,
-  );
-
-  useEffect(() => {
-    setRemainingSeconds(durationMinutes * 60);
-
-    const interval = setInterval(() => {
-      setRemainingSeconds((prev) => Math.max(prev - 1, 0));
-    }, 1000);
-
-    return () => clearInterval(interval);
-  }, [durationMinutes]);
+function ExamTimer({ deadlineMs }: { deadlineMs: number }) {
+  const remainingSeconds = useExamCountdown(deadlineMs);
 
   return (
     <View className="items-center -mt-2.5 mb-4">
       <View className="px-4 py-2 rounded-full w-full bg-red-50 border border-red-100">
         <Text className="text-red-600 text-center text-base font-saansSemiBold tracking-tight">
-          {formatExamTimer(remainingSeconds)}
+          {remainingSeconds > 0
+            ? formatExamTimer(remainingSeconds)
+            : "Time is up"}
         </Text>
       </View>
     </View>
@@ -144,17 +177,30 @@ const QuestionRow = memo(function QuestionRow({
 export default function Exam({
   exam,
   attempt,
+  deadlineMs,
   state,
   scrollRef,
   scrollYRef,
-  scrollY,
+  isPastHeader,
   onStickyConfigChange,
   onStickySelectChange,
   onSubmitChange,
 }: Props) {
   const hasStartedAttempt = attempt?.status === "started";
+  const startedAttemptId = hasStartedAttempt ? attempt._id : null;
+
+  const queryClient = useQueryClient();
 
   const [answers, setAnswers] = useState<Record<string, string>>({});
+  // False until the answers saved earlier in this attempt have been restored.
+  const [areAnswersRestored, setAreAnswersRestored] = useState(false);
+
+  const answersRef = useRef(answers);
+  answersRef.current = answers;
+
+  // The attempt as last fetched; read once when the answers are restored.
+  const attemptRef = useRef(attempt);
+  attemptRef.current = attempt;
   const [isStartModalVisible, setIsStartModalVisible] = useState(false);
   const [isSubmitModalVisible, setIsSubmitModalVisible] = useState(false);
   const [hasSubmittedOnce, setHasSubmittedOnce] = useState(false);
@@ -167,6 +213,7 @@ export default function Exam({
 
   const startAttemptMutation = useStartExamAttempt(exam._id);
   const submitAttemptMutation = useSubmitExamAttempt(exam._id);
+  const submitAttempt = submitAttemptMutation.mutate;
 
   const questions = useMemo(() => {
     return [...(exam.questions ?? [])].sort((a, b) => {
@@ -188,7 +235,7 @@ export default function Exam({
     });
 
   const isSticky =
-    scrollY > 520 && state === "can_give_exam" && hasStartedAttempt;
+    isPastHeader && state === "can_give_exam" && hasStartedAttempt;
 
   useEffect(() => {
     if (!hasStartedAttempt) {
@@ -234,18 +281,186 @@ export default function Exam({
     };
   }, [hasStartedAttempt, questions.length]);
 
+  const answered = useMemo(
+    () => questions.map((question) => Boolean(answers[getQuestionId(question)])),
+    [questions, answers],
+  );
+
+  const answeredCount = useMemo(
+    () => answered.filter(Boolean).length,
+    [answered],
+  );
+
+  /*
+   * Restore the answers of this attempt when the screen opens: the copy on
+   * the phone, on top of what the server already has. Answers used to be
+   * lost when the student switched tabs, went back, or the app was closed.
+   */
+  useEffect(() => {
+    if (!startedAttemptId) {
+      setAreAnswersRestored(false);
+      return;
+    }
+
+    let cancelled = false;
+
+    setAreAnswersRestored(false);
+
+    void loadExamAnswerDraft(startedAttemptId).then((draft) => {
+      if (cancelled) return;
+
+      setAnswers((current) => ({
+        ...getServerSavedAnswers(attemptRef.current),
+        ...draft,
+        // Anything picked while the copy was still loading.
+        ...current,
+      }));
+      setAreAnswersRestored(true);
+
+      // Answers that were only on the phone (picked while offline, or just
+      // before the app closed) are sent to the server now.
+      if (Object.keys(draft).length > 0) {
+        hasUnsavedAnswersRef.current = true;
+        void saveAnswersToServerRef.current();
+      }
+    });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [startedAttemptId]);
+
+  // Once the attempt is graded the copy on the phone is no longer needed.
+  const gradedAttemptId =
+    attempt && attempt.status !== "started" ? attempt._id : null;
+
+  useEffect(() => {
+    if (gradedAttemptId) {
+      void clearExamAnswerDraft(gradedAttemptId);
+    }
+  }, [gradedAttemptId]);
+
+  /*
+   * Saving answers on the server while the exam runs, so the automatic
+   * submit at the deadline grades them even if this phone is offline or the
+   * app is closed by then.
+   */
+  const hasUnsavedAnswersRef = useRef(false);
+  const isSavingRef = useRef(false);
+  const stopSavingRef = useRef(false);
+  const saveTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  const saveAnswersToServer = useCallback(async () => {
+    if (
+      !hasUnsavedAnswersRef.current ||
+      isSavingRef.current ||
+      stopSavingRef.current
+    ) {
+      return;
+    }
+
+    isSavingRef.current = true;
+    hasUnsavedAnswersRef.current = false;
+
+    try {
+      await saveExamAttemptAnswers(exam._id, {
+        answers: Object.entries(answersRef.current).map(
+          ([questionId, selectedOptionId]) => ({
+            questionId,
+            selectedOptionId,
+          }),
+        ),
+      });
+    } catch (error) {
+      if (error instanceof ApiError && error.status === 409) {
+        // The server has closed the attempt; show what it has.
+        stopSavingRef.current = true;
+        void queryClient.invalidateQueries({
+          queryKey: ["my-exam-attempt", exam._id],
+        });
+      } else if (error instanceof ApiError && error.status === 404) {
+        // A server without answer saving: stop asking. Submit still works.
+        stopSavingRef.current = true;
+      } else {
+        // Most likely no connection. Keep the answers marked unsaved and
+        // try again shortly; the copy on the phone is unaffected.
+        hasUnsavedAnswersRef.current = true;
+
+        if (saveTimerRef.current) clearTimeout(saveTimerRef.current);
+        saveTimerRef.current = setTimeout(() => {
+          saveTimerRef.current = null;
+          void saveAnswersToServerRef.current();
+        }, RETRY_DELAY_MS);
+      }
+    } finally {
+      isSavingRef.current = false;
+    }
+
+    // Answers picked while that request was in flight.
+    if (hasUnsavedAnswersRef.current && !saveTimerRef.current) {
+      saveTimerRef.current = setTimeout(() => {
+        saveTimerRef.current = null;
+        void saveAnswersToServerRef.current();
+      }, ANSWER_SAVE_DELAY_MS);
+    }
+  }, [exam._id, queryClient]);
+
+  const saveAnswersToServerRef = useRef(saveAnswersToServer);
+  saveAnswersToServerRef.current = saveAnswersToServer;
+
+  useEffect(() => {
+    stopSavingRef.current = false;
+    hasUnsavedAnswersRef.current = false;
+  }, [startedAttemptId]);
+
+  // Send what is pending when the app goes to the background or the screen
+  // closes, without waiting for the delay.
+  useEffect(() => {
+    if (!startedAttemptId) return;
+
+    const subscription = AppState.addEventListener("change", (appState) => {
+      if (appState !== "active") {
+        void saveAnswersToServerRef.current();
+      }
+    });
+
+    return () => {
+      subscription.remove();
+
+      if (saveTimerRef.current) {
+        clearTimeout(saveTimerRef.current);
+        saveTimerRef.current = null;
+      }
+
+      void saveAnswersToServerRef.current();
+    };
+  }, [startedAttemptId]);
+
   const handleSelectAnswer = useCallback(
     (questionId: string, optionId: string) => {
-      setAnswers((prev) => {
-        if (prev[questionId] === optionId) return prev;
+      const current = answersRef.current;
 
-        return {
-          ...prev,
-          [questionId]: optionId,
-        };
-      });
+      if (current[questionId] === optionId) return;
+
+      const next = { ...current, [questionId]: optionId };
+
+      // Updated here too, so a save or submit right after this pick sees it.
+      answersRef.current = next;
+      setAnswers(next);
+
+      if (!startedAttemptId) return;
+
+      void saveExamAnswerDraft(startedAttemptId, next);
+
+      hasUnsavedAnswersRef.current = true;
+
+      if (saveTimerRef.current) clearTimeout(saveTimerRef.current);
+      saveTimerRef.current = setTimeout(() => {
+        saveTimerRef.current = null;
+        void saveAnswersToServerRef.current();
+      }, ANSWER_SAVE_DELAY_MS);
     },
-    [],
+    [startedAttemptId],
   );
 
   const handleStartExam = useCallback(() => {
@@ -289,40 +504,127 @@ export default function Exam({
     });
   }, [startAttemptMutation]);
 
+  const hasSubmittedOnceRef = useRef(hasSubmittedOnce);
+  hasSubmittedOnceRef.current = hasSubmittedOnce;
+
+  const submitAnswers = useCallback(
+    (onFailed?: () => void) => {
+      // The ref is set at once so a second trigger in the same moment (the
+      // timer and the app returning to the foreground) cannot submit twice.
+      hasSubmittedOnceRef.current = true;
+      setHasSubmittedOnce(true);
+
+      // Nothing more to save separately: the submit carries every answer.
+      stopSavingRef.current = true;
+
+      if (saveTimerRef.current) {
+        clearTimeout(saveTimerRef.current);
+        saveTimerRef.current = null;
+      }
+
+      const currentAnswers = answersRef.current;
+
+      const payload = {
+        answers: questions.map((question) => {
+          const questionId = getQuestionId(question);
+
+          return {
+            questionId,
+            selectedOptionId: currentAnswers[questionId] ?? null,
+          };
+        }),
+      };
+
+      submitAttempt(payload, {
+        onSuccess: () => {
+          setIsSubmitModalVisible(false);
+          onStickyConfigChange(null);
+          onStickySelectChange(null);
+          onSubmitChange?.(null);
+
+          if (startedAttemptId) {
+            void clearExamAnswerDraft(startedAttemptId);
+          }
+        },
+        onError: () => {
+          stopSavingRef.current = false;
+          hasUnsavedAnswersRef.current = true;
+          hasSubmittedOnceRef.current = false;
+          setHasSubmittedOnce(false);
+          setIsSubmitModalVisible(false);
+          onFailed?.();
+        },
+      });
+    },
+    [
+      questions,
+      submitAttempt,
+      startedAttemptId,
+      onStickyConfigChange,
+      onStickySelectChange,
+      onSubmitChange,
+    ],
+  );
+
   const confirmSubmitExam = useCallback(() => {
-    setHasSubmittedOnce(true);
+    submitAnswers();
+  }, [submitAnswers]);
 
-    const payload = {
-      answers: questions.map((question) => {
-        const questionId = getQuestionId(question);
+  /*
+   * When the time runs out the exam is submitted without asking. The check
+   * also runs when the app returns to the foreground, because timers do not
+   * fire while the phone is locked.
+   */
+  const submitAnswersRef = useRef(submitAnswers);
+  submitAnswersRef.current = submitAnswers;
 
-        return {
-          questionId,
-          selectedOptionId: answers[questionId] ?? null,
-        };
-      }),
+  useEffect(() => {
+    if (!startedAttemptId || deadlineMs === null || !areAnswersRestored) {
+      return;
+    }
+
+    let timer: ReturnType<typeof setTimeout> | null = null;
+    let cancelled = false;
+
+    const submitIfTimeIsUp = () => {
+      if (cancelled) return;
+
+      if (timer) {
+        clearTimeout(timer);
+        timer = null;
+      }
+
+      const msLeft = deadlineMs - Date.now();
+
+      if (msLeft > 0) {
+        timer = setTimeout(submitIfTimeIsUp, msLeft);
+        return;
+      }
+
+      if (hasSubmittedOnceRef.current) return;
+
+      submitAnswersRef.current(() => {
+        // Failed, most likely no connection: try again shortly. If the
+        // server closed the attempt meanwhile, this effect is gone by then.
+        if (!cancelled) {
+          timer = setTimeout(submitIfTimeIsUp, RETRY_DELAY_MS);
+        }
+      });
     };
 
-    submitAttemptMutation.mutate(payload, {
-      onSuccess: () => {
-        setIsSubmitModalVisible(false);
-        onStickyConfigChange(null);
-        onStickySelectChange(null);
-        onSubmitChange?.(null);
-      },
-      onError: () => {
-        setHasSubmittedOnce(false);
-        setIsSubmitModalVisible(false);
-      },
+    submitIfTimeIsUp();
+
+    const subscription = AppState.addEventListener("change", (appState) => {
+      if (appState === "active") submitIfTimeIsUp();
     });
-  }, [
-    answers,
-    questions,
-    submitAttemptMutation,
-    onStickyConfigChange,
-    onStickySelectChange,
-    onSubmitChange,
-  ]);
+
+    return () => {
+      cancelled = true;
+      subscription.remove();
+
+      if (timer) clearTimeout(timer);
+    };
+  }, [startedAttemptId, deadlineMs, areAnswersRestored]);
 
   const handleSelectQuestion = useCallback(
     (index: number) => {
@@ -365,8 +667,15 @@ export default function Exam({
       total: questions.length,
       activeIndex: activeQuestionIndex,
       showExamActions: true,
+      answered,
     });
-  }, [isSticky, questions.length, activeQuestionIndex, onStickyConfigChange]);
+  }, [
+    isSticky,
+    questions.length,
+    activeQuestionIndex,
+    answered,
+    onStickyConfigChange,
+  ]);
 
   useEffect(() => {
     if (state !== "can_give_exam" || !hasStartedAttempt) {
@@ -436,6 +745,16 @@ export default function Exam({
     );
   }
 
+  if (!areAnswersRestored) {
+    return (
+      <View className="mt-10 items-center justify-center">
+        <ActivityIndicator />
+      </View>
+    );
+  }
+
+  const unansweredCount = questions.length - answeredCount;
+
   return (
     <View>
       <View className="gap-y-5 mt-[1.5rem]">
@@ -443,11 +762,10 @@ export default function Exam({
           total={questions.length}
           activeIndex={activeQuestionIndex}
           onSelect={handleSelectQuestion}
+          answered={answered}
         />
 
-        {!!exam.durationMinutes && (
-          <ExamTimer durationMinutes={exam.durationMinutes} />
-        )}
+        {deadlineMs !== null && <ExamTimer deadlineMs={deadlineMs} />}
 
         {visibleQuestions.map((item, index) => {
           const questionId = getQuestionId(item);
@@ -487,7 +805,13 @@ export default function Exam({
         <ConfirmationModal
           visible={isSubmitModalVisible}
           title="Submit exam?"
-          description="Are you sure you want to submit your exam?"
+          description={
+            unansweredCount > 0
+              ? `You have answered ${answeredCount} of ${questions.length} questions. ${unansweredCount} ${
+                  unansweredCount === 1 ? "is" : "are"
+                } unanswered. Submit anyway?`
+              : `You have answered all ${questions.length} questions. Submit your exam?`
+          }
           confirmText="Submit"
           onConfirm={confirmSubmitExam}
           onClose={() => setIsSubmitModalVisible(false)}

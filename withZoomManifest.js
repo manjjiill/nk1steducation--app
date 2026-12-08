@@ -86,6 +86,46 @@ function removePermission(manifest, permissionName) {
   });
 }
 
+/**
+ * Hardware Google Play infers from the manifest, marked optional so the app
+ * stays installable everywhere:
+ *
+ * - android.hardware.wifi: implied by ACCESS_WIFI_STATE (from the Zoom SDK).
+ * - android.hardware.screen.portrait: implied by portrait-locked activities.
+ *
+ * Without this, Play warns that devices lacking them (some Chromebooks,
+ * TVs, Android XR) cannot install the app.
+ */
+const OPTIONAL_FEATURES = [
+  "android.hardware.wifi",
+  "android.hardware.screen.portrait",
+];
+
+function ensureOptionalFeature(manifest, featureName) {
+  manifest["uses-feature"] = manifest["uses-feature"] || [];
+
+  const existingFeature = manifest["uses-feature"].find(
+    (feature) => feature?.$?.["android:name"] === featureName,
+  );
+
+  if (existingFeature) {
+    existingFeature.$ = {
+      ...existingFeature.$,
+      "android:name": featureName,
+      "android:required": "false",
+    };
+
+    return;
+  }
+
+  manifest["uses-feature"].push({
+    $: {
+      "android:name": featureName,
+      "android:required": "false",
+    },
+  });
+}
+
 function removeZoomScreenShareService(application) {
   application.service = application.service || [];
 
@@ -150,6 +190,10 @@ module.exports = function withZoomManifest(config) {
      */
     for (const permission of REMOVE_PERMISSIONS) {
       removePermission(manifest, permission);
+    }
+
+    for (const feature of OPTIONAL_FEATURES) {
+      ensureOptionalFeature(manifest, feature);
     }
 
     const application = manifest.application?.[0];

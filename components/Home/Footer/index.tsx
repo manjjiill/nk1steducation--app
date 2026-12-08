@@ -7,7 +7,7 @@ const SITE_INFO = {
   about:
     "NK Education aims to transform not just through words, but provide results with numbers!",
   copyright: "© 2026 NK Education. All rights reserved.",
-  logoBlack: require("../../../assets/images/logo.png"),
+  logoBlack: require("../../../assets/images/logo.webp"),
 };
 
 const SOCIAL = [

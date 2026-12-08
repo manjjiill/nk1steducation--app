@@ -6,16 +6,19 @@
   "build": {
     "development": {
       "developmentClient": true,
-      "distribution": "internal"
+      "distribution": "internal",
+      "channel": "development"
     },
     "preview": {
       "distribution": "internal",
+      "channel": "preview",
       "android": {
         "buildType": "apk"
       }
     },
     "production": {
       "autoIncrement": true,
+      "channel": "production",
       "env": {
         "GRADLE_OPTS": "-Xmx8192m -XX:MaxMetaspaceSize=1024m",
         "ORG_GRADLE_PROJECT_jvmargs": "-Xmx8192m"

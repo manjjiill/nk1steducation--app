@@ -2,6 +2,7 @@ import { Ionicons } from "@expo/vector-icons";
 import { Href, useRouter } from "expo-router";
 import React from "react";
 import {
+  ActivityIndicator,
   View,
   Text,
   Image,
@@ -15,6 +16,9 @@ type NoResultsProps = {
   description?: string;
   backButton?: boolean;
   backHref?: Href;
+  actionLabel?: string;
+  onAction?: () => void;
+  isActionLoading?: boolean;
 };
 
 const NoResults: React.FC<NoResultsProps> = ({
@@ -23,6 +27,9 @@ const NoResults: React.FC<NoResultsProps> = ({
   description,
   backButton = false,
   backHref,
+  actionLabel,
+  onAction,
+  isActionLoading = false,
 }) => {
   const router = useRouter();
 
@@ -44,14 +51,40 @@ const NoResults: React.FC<NoResultsProps> = ({
         </Text>
       ) : null}
 
+      {actionLabel && onAction ? (
+        <View className="mt-[2.5rem] flex-row items-center justify-center">
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={actionLabel}
+            disabled={isActionLoading}
+            onPress={onAction}
+            className={`h-11 min-w-[150px] flex-row items-center justify-center gap-2.5 rounded-full bg-light-primary px-5 ${
+              isActionLoading ? "opacity-70" : "opacity-100"
+            }`}
+          >
+            {isActionLoading ? (
+              <ActivityIndicator size="small" color="#fff" />
+            ) : (
+              <Ionicons name="refresh-outline" size={17} color="#fff" />
+            )}
+
+            <Text className="text-sm font-saansSemiBold uppercase tracking-tight text-white">
+              {isActionLoading ? "Loading..." : actionLabel}
+            </Text>
+          </Pressable>
+        </View>
+      ) : null}
+
       {backButton ? (
-        <View className="mt-[2.5rem] flex flex-row items-center justify-center">
+        <View
+          className={`${actionLabel && onAction ? "mt-4" : "mt-[2.5rem]"} flex flex-row items-center justify-center`}
+        >
           <Pressable
             onPress={() => {
-              if (backHref) {
-                router.replace(backHref);
-              } else if (router.canGoBack()) {
+              if (router.canGoBack()) {
                 router.back();
+              } else if (backHref) {
+                router.replace(backHref);
               }
             }}
             className="w-auto h-11 px-5 rounded-full bg-light-primary flex flex-row gap-2.5 items-center justify-center"

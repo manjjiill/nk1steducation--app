@@ -1,8 +1,8 @@
+import { BackButton } from "@/components/ui/StickyBackButton";
 import React from "react";
-import { Image, Pressable, StyleSheet, Text, View } from "react-native";
+import { Image, StyleSheet, Text, View } from "react-native";
 import { router } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { ChevronLeft } from "lucide-react-native";
 
 const BASE_GRADIENT_HEIGHT = 85;
 
@@ -35,13 +35,11 @@ export default function CheckoutHeader() {
         ]}
       >
         <View className="relative h-[55px] flex-row items-center justify-center">
-          <Pressable
+          <BackButton
+            variant="light"
             onPress={() => router.back()}
-            hitSlop={15}
-            className="absolute left-0 z-20 h-[3.25rem] w-[3.25rem] items-center justify-center rounded-full bg-white"
-          >
-            <ChevronLeft size={30} color="rgba(0,0,0,0.75)" strokeWidth={1.5} />
-          </Pressable>
+            className="absolute left-0 z-20"
+          />
 
           <Text className="text-[1.85rem] font-editorialRegular tracking-tighter text-black/90">
             Checkout

@@ -19,10 +19,13 @@ export type UpdateEnrollmentProfileResponse = {
 
 export type DeactivateMyAccountResponse = {
   status: "success" | "fail";
-
   message?: string;
-
   data?: {
     user?: User;
   };
+};
+
+export type DeleteMyAccountResponse = {
+  status: "success" | "fail";
+  message?: string;
 };

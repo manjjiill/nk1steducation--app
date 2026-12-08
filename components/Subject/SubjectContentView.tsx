@@ -1,7 +1,6 @@
+import { BackButton } from "@/components/ui/StickyBackButton";
 import React from "react";
-import { ActivityIndicator, Pressable, Text, View } from "react-native";
-
-import { MaterialIcons } from "@expo/vector-icons";
+import { ActivityIndicator, Text, View } from "react-native";
 
 type Props = {
   title: string;
@@ -25,12 +24,7 @@ const SubjectContentView: React.FC<Props> = ({
     <View>
       {/* Back header */}
       <View className="mb-7 flex-row items-center">
-        <Pressable
-          onPress={onBack}
-          className="mr-4 h-11 w-11 items-center justify-center rounded-full bg-light-primary active:opacity-75"
-        >
-          <MaterialIcons name="arrow-back" size={22} color="#FFFFFF" />
-        </Pressable>
+        <BackButton onPress={onBack} className="mr-4" />
 
         <View className="flex-1">
           <Text className="text-[25px] leading-[30px] font-editorialRegular tracking-tight text-light-primary">

@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from "react";
+import React, { useCallback, useMemo, useState } from "react";
 import DiscussionTabs from "./DiscussionTabs";
 import { ActivityIndicator, Pressable, View } from "react-native";
 import { PageBanner } from "../../ui/PageBanner";
@@ -8,9 +8,10 @@ import { P } from "@/components/ui/Typography";
 import BottomSelectModal from "@/components/ui/BottomSelectModal";
 import { DiscussionPost } from "@/components/Cards/DiscussionPost";
 import { useInfiniteDiscussionPosts } from "@/lib/api/discussion/discussion.hook";
-import { FlatList } from "react-native-gesture-handler";
 import { DiscussionRestrictionStatus } from "@/lib/api/discussion/discussion.type";
 import Toast from "react-native-toast-message";
+import { PullToRefreshFlatList } from "@/components/ui/PullToRefresh";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 type DiscussionCategory = "all" | "academic" | "non_academic";
 type DiscussionTabId = "new" | "my_questions" | "unanswered";
@@ -37,9 +38,14 @@ type DiscussionCategoryValue = DiscussionCategory | "all";
 
 type Props = {
   restrictionStatus?: DiscussionRestrictionStatus | null;
+  onRefreshRestrictionStatus?: () => Promise<unknown>;
 };
 
-const Discussion = ({ restrictionStatus }: Props) => {
+const Discussion = ({
+  restrictionStatus,
+  onRefreshRestrictionStatus,
+}: Props) => {
+  const insets = useSafeAreaInsets();
   const router = useRouter();
   const { slug } = useLocalSearchParams();
 
@@ -52,7 +58,6 @@ const Discussion = ({ restrictionStatus }: Props) => {
   const {
     data,
     isLoading,
-    isFetching,
     isFetchingNextPage,
     hasNextPage,
     fetchNextPage,
@@ -125,17 +130,22 @@ const Discussion = ({ restrictionStatus }: Props) => {
     }
   };
 
+  const handleRefresh = useCallback(async () => {
+    await Promise.all([refetch(), onRefreshRestrictionStatus?.()]);
+  }, [onRefreshRestrictionStatus, refetch]);
+
   return (
     <View className="bg-white flex-1">
-      <FlatList
+      <PullToRefreshFlatList
         data={[{ id: "discussion-content" }]}
         keyExtractor={(item) => item.id}
+        minimumRefreshDurationMs={1100}
+        indicatorTopOffset={insets.top + 10}
         showsVerticalScrollIndicator={false}
         contentContainerStyle={{ paddingBottom: 150 }}
         onEndReached={handleEndReached}
         onEndReachedThreshold={0.4}
-        refreshing={isFetching && !isFetchingNextPage && !isLoading}
-        onRefresh={refetch}
+        onRefresh={handleRefresh}
         renderItem={() => (
           <>
             <PageBanner

@@ -9,7 +9,7 @@ import { ExamAccessState } from "./Tabs";
 import { useQuestionNavigation } from "@/hooks/useQuestionNavigation";
 import { Exam, ExamQuestion } from "@/lib/api/exam/exam.type";
 import { ExamAttempt } from "@/lib/api/exam/attempt/attempt.type";
-import { StickyNavigatorConfig } from "@/app/(tabs)/batches/details/[slug]/exams/[examId]";
+import { StickyNavigatorConfig } from "@/app/(detail)/batches/details/[slug]/exams/[examId]";
 
 type Props = {
   exam: Exam;
@@ -17,7 +17,8 @@ type Props = {
   state: ExamAccessState;
   scrollRef: React.RefObject<ScrollView | null>;
   scrollYRef: React.MutableRefObject<number>;
-  scrollY: number;
+  /** True once the page is scrolled past the banner. */
+  isPastHeader: boolean;
   onStickyConfigChange: (config: StickyNavigatorConfig | null) => void;
   onStickySelectChange: (handler: ((index: number) => void) | null) => void;
   onSubmitChange?: (handler: (() => void) | null) => void;
@@ -63,7 +64,7 @@ export default function Report({
   state,
   scrollRef,
   scrollYRef,
-  scrollY,
+  isPastHeader,
   onStickyConfigChange,
   onStickySelectChange,
   onSubmitChange,
@@ -86,6 +87,34 @@ export default function Report({
       if (!questionId) continue;
 
       map[questionId] = answer.selectedOption ?? null;
+    }
+
+    return map;
+  }, [attempt?.answers]);
+
+  /*
+   * The correct option of each question, taken from the graded attempt. The
+   * exam itself only carries correct options once the attempt is graded, and
+   * the copy held by this screen may have been fetched before that.
+   */
+  const correctOptionIds = useMemo(() => {
+    const map: Record<string, string> = {};
+
+    for (const answer of attempt?.answers ?? []) {
+      const question = answer.question as unknown as {
+        _id?: string;
+        options?: Array<{ _id?: string; isCorrect?: boolean }>;
+      } | null;
+
+      if (!question || typeof question !== "object" || !question._id) continue;
+
+      const correctOptionId = question.options?.find(
+        (option) => option.isCorrect,
+      )?._id;
+
+      if (correctOptionId) {
+        map[question._id] = correctOptionId;
+      }
     }
 
     return map;
@@ -200,7 +229,7 @@ export default function Report({
 
   const isSticky =
     canRenderFullReport &&
-    scrollY > 520 &&
+    isPastHeader &&
     state === "already_gave_exam" &&
     filteredQuestions.length > 0;
 
@@ -337,7 +366,9 @@ export default function Report({
                   options={normalizeOptions(item)}
                   mode="report"
                   selectedOptionId={selectedAnswers[questionId] ?? null}
-                  correctOptionId={getCorrectOptionId(item)}
+                  correctOptionId={
+                    correctOptionIds[questionId] ?? getCorrectOptionId(item)
+                  }
                 />
               </View>
             );

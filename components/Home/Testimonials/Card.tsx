@@ -24,7 +24,12 @@ export default function TestimonialCard({
 }: TestimonialCardProps) {
   return (
     <View className="flex-1 rounded-2xl overflow-hidden">
-      <ImageBackground source={poster} className="flex-1" resizeMode="cover">
+      <ImageBackground
+        source={poster}
+        className="flex-1"
+        resizeMode="cover"
+        resizeMethod="resize"
+      >
         <LinearGradient
           colors={[
             "rgba(0,0,0,0.5)",

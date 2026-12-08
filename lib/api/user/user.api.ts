@@ -4,6 +4,7 @@ import type { User } from "../auth/auth.type";
 
 import type {
   DeactivateMyAccountResponse,
+  DeleteMyAccountResponse,
   UpdateEnrollmentProfileInput,
   UpdateEnrollmentProfileResponse,
 } from "./user.type";
@@ -65,4 +66,20 @@ export async function deactivateMyAccount(): Promise<User> {
   }
 
   return user;
+}
+
+/**
+ * Current user permanently deletes their account.
+ */
+export async function deleteMyAccount(): Promise<void> {
+  const response = await apiFetch<{
+    status: "success" | "fail";
+    message?: string;
+  }>("/v1/users/delete-me", {
+    method: "DELETE",
+  });
+
+  if (response.status !== "success") {
+    throw new Error(response.message ?? "Failed to delete your account");
+  }
 }

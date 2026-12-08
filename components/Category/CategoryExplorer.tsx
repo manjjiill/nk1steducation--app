@@ -1,4 +1,7 @@
-import React, { useMemo, useState } from "react";
+import { BackButton } from "@/components/ui/StickyBackButton";
+import React, { useCallback, useEffect, useMemo, useState } from "react";
+import { useFocusEffect } from "expo-router";
+import { getCurrentRoute } from "../../lib/navigation/routeHistory";
 import { Pressable, Text, View } from "react-native";
 import { MaterialIcons } from "@expo/vector-icons";
 import type {
@@ -6,6 +9,9 @@ import type {
   CategoryTreeNode,
 } from "../../lib/api/category/category.type";
 import { buildCategoryTree } from "../../lib/category/buildCategoryTree";
+
+/** Screens opened on top of a folder to show one of its files. */
+const FILE_VIEWER_ROUTES = new Set(["/pdf-viewer", "/video-player"]);
 
 type ContentConfig<T> = {
   items: T[];
@@ -45,6 +51,22 @@ type Props<T = never> = {
    */
   onPressLeafCategory?: (category: Category) => void;
 
+  /**
+   * Lets a parent page adjust its header while the explorer is showing
+   * content inside a category.
+   */
+  onFocusedViewChange?: (isFocused: boolean) => void;
+
+  /**
+   * Close every folder and return to the top level when the user leaves the
+   * screen, so they do not come back later to a folder opened long ago.
+   * Opening a file from a folder does not count as leaving.
+   */
+  resetOnLeave?: boolean;
+
+  /** Prevent leaving the focused category during an in-progress action. */
+  backDisabled?: boolean;
+
   emptyComponent?: React.ReactNode;
 };
 
@@ -53,6 +75,9 @@ export default function CategoryExplorer<T = never>({
   content,
   leafLabel = "Category",
   onPressLeafCategory,
+  onFocusedViewChange,
+  resetOnLeave = false,
+  backDisabled = false,
   emptyComponent,
 }: Props<T>) {
   /**
@@ -71,6 +96,33 @@ export default function CategoryExplorer<T = never>({
    * → Force
    */
   const [activePath, setActivePath] = useState<string[]>([]);
+
+  useFocusEffect(
+    useCallback(() => {
+      if (!resetOnLeave) {
+        return;
+      }
+
+      return () => {
+        /*
+         * The screen stays mounted inside the tab navigator, so without this
+         * its open folders would still be open on the next visit.
+         *
+         * Opening a note or a video also takes focus away, and there the
+         * user expects to come back to the same folder. The destination is
+         * only recorded a moment after focus is lost, hence the short wait.
+         */
+        setTimeout(() => {
+          if (FILE_VIEWER_ROUTES.has(getCurrentRoute() ?? "")) {
+            return;
+          }
+
+          setExpandedIds(new Set());
+          setActivePath([]);
+        }, 150);
+      };
+    }, [resetOnLeave]),
+  );
 
   /**
    * Convert flat categories into nested tree.
@@ -133,6 +185,10 @@ export default function CategoryExplorer<T = never>({
   const activeCategory = activeCategoryId
     ? (categoryMap.get(activeCategoryId) ?? null)
     : null;
+
+  useEffect(() => {
+    onFocusedViewChange?.(Boolean(content && activeCategory));
+  }, [activeCategory, content, onFocusedViewChange]);
 
   /**
    * Return only content directly attached
@@ -358,14 +414,11 @@ export default function CategoryExplorer<T = never>({
      */
     return (
       <View key={category._id}>
-        <View
-          className={`flex-row items-center border border-black/[.035] bg-light-primary/[.055] px-5 py-5 ${isExpanded ? "rounded-tl-2xl rounded-tr-2xl" : "rounded-2xl"}`}
+        <Pressable
+          onPress={() => handleCategoryPress(category)}
+          className={`flex-row items-center border border-black/[.035] bg-light-primary/[.055] px-5 py-5 active:opacity-70 ${isExpanded ? "rounded-tl-2xl rounded-tr-2xl" : "rounded-2xl"}`}
         >
-          {/* Main clickable category area */}
-          <Pressable
-            onPress={() => handleCategoryPress(category)}
-            className="flex-1 active:opacity-70"
-          >
+          <View className="flex-1">
             <Text className="text-[17px] leading-[25px] font-editorialRegular tracking-tight text-light-primary">
               {category.name}
             </Text>
@@ -375,25 +428,20 @@ export default function CategoryExplorer<T = never>({
                 {secondaryText}
               </Text>
             ) : null}
-          </Pressable>
+          </View>
 
-          {/* Expand children */}
           {hasChildren ? (
-            <Pressable
-              onPress={() => toggleCategory(category._id)}
-              hitSlop={12}
-              className="ml-4 h-10 w-10 items-center justify-center active:opacity-60"
-            >
+            <View className="ml-4 h-10 w-10 items-center justify-center">
               <MaterialIcons
                 name={isExpanded ? "keyboard-arrow-up" : "keyboard-arrow-down"}
                 size={31}
                 color="#5B48DF"
               />
-            </Pressable>
+            </View>
           ) : (
             <MaterialIcons name="chevron-right" size={29} color="#5B48DF" />
           )}
-        </View>
+        </Pressable>
 
         {/* Expanded child categories */}
         {isExpanded ? (
@@ -441,11 +489,11 @@ export default function CategoryExplorer<T = never>({
 
     return (
       <View key={category._id}>
-        <View className="flex-row items-center rounded-xl border border-black/[.05] bg-white px-4 py-4">
-          <Pressable
-            onPress={() => handleCategoryPress(category)}
-            className="flex-1 flex-row items-center active:opacity-70"
-          >
+        <Pressable
+          onPress={() => handleCategoryPress(category)}
+          className="flex-row items-center rounded-xl border border-black/[.05] bg-white px-4 py-4 active:opacity-70"
+        >
+          <View className="flex-1 flex-row items-center">
             <View className="mr-4 h-11 w-11 items-center justify-center rounded-full bg-light-primary/[.08]">
               <MaterialIcons
                 name={hasChildren ? "folder" : "folder-open"}
@@ -465,24 +513,20 @@ export default function CategoryExplorer<T = never>({
                 </Text>
               ) : null}
             </View>
-          </Pressable>
+          </View>
 
           {hasChildren ? (
-            <Pressable
-              onPress={() => toggleCategory(category._id)}
-              hitSlop={10}
-              className="ml-2 h-9 w-9 items-center justify-center active:opacity-60"
-            >
+            <View className="ml-2 h-9 w-9 items-center justify-center">
               <MaterialIcons
                 name={isExpanded ? "keyboard-arrow-up" : "keyboard-arrow-down"}
                 size={26}
                 color="#5B48DF"
               />
-            </Pressable>
+            </View>
           ) : (
             <MaterialIcons name="chevron-right" size={24} color="#9CA3AF" />
           )}
-        </View>
+        </Pressable>
 
         {isExpanded ? (
           <View className="mt-3">
@@ -584,12 +628,11 @@ export default function CategoryExplorer<T = never>({
       <View>
         {/* Back header */}
         <View className="mb-7 flex-row items-center">
-          <Pressable
+          <BackButton
             onPress={handleBack}
-            className="mr-4 h-11 w-11 items-center justify-center rounded-full bg-light-primary active:opacity-75"
-          >
-            <MaterialIcons name="arrow-back" size={22} color="#fff" />
-          </Pressable>
+            disabled={backDisabled}
+            className="mr-4"
+          />
 
           <View className="flex-1">
             <Text className="text-[18px] leading-[22px] font-editorialRegular tracking-tight text-light-primary">

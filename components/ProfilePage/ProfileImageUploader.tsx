@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import {
   ActionSheetIOS,
   ActivityIndicator,
@@ -31,12 +31,15 @@ export default function ProfileImageUploader({
   const [previewPhoto, setPreviewPhoto] = useState<string | null>(
     photo ?? null,
   );
+  const pickerBusy = useRef(false);
+  const [isPicking, setIsPicking] = useState(false);
 
   useEffect(() => {
     setPreviewPhoto(photo ?? null);
   }, [photo]);
 
   const handlePickImage = () => {
+    if (pickerBusy.current || isUploading) return;
     if (Platform.OS === "ios") {
       ActionSheetIOS.showActionSheetWithOptions(
         {
@@ -70,6 +73,9 @@ export default function ProfileImageUploader({
   };
 
   const openCamera = async () => {
+    if (pickerBusy.current) return;
+    pickerBusy.current = true;
+    setIsPicking(true);
     try {
       const permission = await ImagePicker.requestCameraPermissionsAsync();
 
@@ -93,22 +99,18 @@ export default function ProfileImageUploader({
       await uploadImage(result.assets[0]);
     } catch (error) {
       showErrorToast(error, "Could not open camera");
+    } finally {
+      pickerBusy.current = false;
+      setIsPicking(false);
     }
   };
 
   const openGallery = async () => {
+    if (pickerBusy.current) return;
+    pickerBusy.current = true;
+    setIsPicking(true);
     try {
-      const permission =
-        await ImagePicker.requestMediaLibraryPermissionsAsync();
-
-      if (!permission.granted) {
-        Alert.alert(
-          "Permission required",
-          "Gallery permission is required to choose a profile photo.",
-        );
-        return;
-      }
-
+      // The system photo picker grants access to the selected image itself.
       const result = await ImagePicker.launchImageLibraryAsync({
         mediaTypes: ["images"],
         allowsEditing: true,
@@ -121,6 +123,9 @@ export default function ProfileImageUploader({
       await uploadImage(result.assets[0]);
     } catch (error) {
       showErrorToast(error, "Could not open gallery");
+    } finally {
+      pickerBusy.current = false;
+      setIsPicking(false);
     }
   };
 
@@ -139,8 +144,7 @@ export default function ProfileImageUploader({
       const mimeType = asset.mimeType || getMimeType(asset.uri);
 
       formData.append("photo", {
-        uri:
-          Platform.OS === "ios" ? asset.uri.replace("file://", "") : asset.uri,
+        uri: asset.uri,
         name: fileName,
         type: mimeType,
       } as any);
@@ -175,10 +179,13 @@ export default function ProfileImageUploader({
 
       <Pressable
         onPress={handlePickImage}
-        disabled={isUploading}
+        disabled={isUploading || isPicking}
+        hitSlop={12}
+        accessibilityRole="button"
+        accessibilityLabel="Update profile photo"
         className="absolute bottom-[-.7rem] rounded-full bg-light-primary p-2"
       >
-        {isUploading ? (
+        {isUploading || isPicking ? (
           <ActivityIndicator size="small" color="#fff" />
         ) : (
           <Ionicons name="pencil" size={16} color="#fff" />

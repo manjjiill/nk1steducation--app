@@ -31,7 +31,7 @@ export default function Help() {
           <P
             className="!text-light-primary !font-saansBold capitalize"
             onPress={() =>
-              Linking.openURL("https://nk1steducation.com/contact")
+              Linking.openURL("https://nk1steducation.com/contact-us")
             }
           >
             FAQs
@@ -97,7 +97,7 @@ export default function Help() {
           <P
             className="!text-light-primary !font-saansBold capitalize"
             onPress={() =>
-              Linking.openURL("https://nk1steducation.com/terms-of-conditions")
+              Linking.openURL("https://nk1steducation.com/terms-and-conditions")
             }
           >
             terms of condition

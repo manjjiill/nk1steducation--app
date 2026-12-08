@@ -5,6 +5,7 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { ConfirmationModal } from "@/components/ui/ConfirmationModal";
 import { Input } from "@/components/ui/Input";
 import { P } from "@/components/ui/Typography";
+import { ApiError } from "@/lib/api/client";
 import { useAuth } from "@/lib/api/auth/auth.hook";
 import { useEnrollmentProfile } from "@/lib/api/user/user.hook";
 import type { EducationMedium } from "@/lib/api/auth/auth.type";
@@ -42,6 +43,19 @@ function normalizeNepalPhone(value: string) {
   return normalized;
 }
 
+/*
+ * The API responds with 409 and
+ * "Duplicate field value on: phone" when another
+ * account already uses this number.
+ */
+function isDuplicatePhoneError(error: unknown) {
+  return (
+    error instanceof ApiError &&
+    error.status === 409 &&
+    /phone/i.test(error.message)
+  );
+}
+
 export default function EnrollmentProfileModal({
   visible,
   onClose,
@@ -52,7 +66,7 @@ export default function EnrollmentProfileModal({
   const { updateEnrollmentProfile, isUpdatingEnrollmentProfile } =
     useEnrollmentProfile();
 
-  const { control, handleSubmit, reset, clearErrors } =
+  const { control, handleSubmit, reset, clearErrors, setError } =
     useForm<EnrollmentProfileFormValues>({
       resolver: zodResolver(enrollmentProfileSchema),
 
@@ -102,6 +116,16 @@ export default function EnrollmentProfileModal({
         educationMedium: values.educationMedium as EducationMedium,
       });
     } catch (error) {
+      if (isDuplicatePhoneError(error)) {
+        setError("phone", {
+          type: "server",
+          message:
+            "This number is already linked to another account. Please use a different number.",
+        });
+
+        return;
+      }
+
       showErrorToast(error, "Failed to save enrollment information");
 
       return;

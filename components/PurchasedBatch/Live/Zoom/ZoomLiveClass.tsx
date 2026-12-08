@@ -1,39 +1,81 @@
-import React, { useEffect, useMemo, useRef, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import {
   ActivityIndicator,
   Alert,
-  ImageBackground,
   Linking,
   PermissionsAndroid,
   Platform,
   Pressable,
+  StyleSheet,
   Text,
   View,
-  NativeModules,
 } from "react-native";
 import { MaterialIcons } from "@expo/vector-icons";
 import { LinearGradient } from "expo-linear-gradient";
+import RemoteImage from "@/components/ui/RemoteImage";
 import { useZoom } from "@zoom/meetingsdk-react-native";
 
 import { LiveClass } from "../../../../lib/api/batch/batch.type";
-import { getLiveClassJoinData } from "../../../../lib/api/liveClass/liveClass.api";
-import { getYoutubeVideoId } from "../../../../utils";
+import {
+  getLiveClassJoinData,
+  LiveClassJoinError,
+} from "../../../../lib/api/liveClass/liveClass.api";
 
 type Props = {
   data: LiveClass;
+  /** The server says this class can no longer be joined; reload the screen. */
+  onClassUnavailable?: () => void;
 };
 
-function getYoutubeThumbnail(url?: string) {
-  const videoId = getYoutubeVideoId(url);
+const ZOOM_READY_TIMEOUT_MS = 8000;
+const ZOOM_READY_POLL_MS = 400;
 
-  if (!videoId) {
-    return null;
+const sleep = (milliseconds: number) =>
+  new Promise<void>((resolve) => {
+    setTimeout(resolve, milliseconds);
+  });
+
+/**
+ * The Zoom SDK authorises itself in the background after the screen mounts
+ * (on iOS `isInitialized` reports exactly that authorisation). Arriving from a
+ * notification and tapping Join straight away can beat it, and a join attempted
+ * before then is rejected. Wait briefly instead of failing; if the SDK never
+ * reports ready the join is still attempted so its own error can surface.
+ */
+async function waitForZoomReady(
+  isInitialized: () => Promise<boolean>,
+): Promise<void> {
+  const deadline = Date.now() + ZOOM_READY_TIMEOUT_MS;
+
+  while (Date.now() < deadline) {
+    try {
+      if (await isInitialized()) {
+        return;
+      }
+    } catch {
+      // The native module could not answer yet; keep polling.
+    }
+
+    await sleep(ZOOM_READY_POLL_MS);
   }
-
-  return `https://img.youtube.com/vi/${videoId}/maxresdefault.jpg`;
 }
 
+/*
+ * Every live class shows the same thumbnail. It is served by the website
+ * (frontend/public/images), so it can be replaced without an app update.
+ */
+const LIVE_CLASS_THUMBNAIL_URL =
+  "https://www.nk1steducation.com/images/live-class-thumbnail.jpg";
+
 function getErrorMessage(error: unknown): string {
+  /*
+   * The iOS bridge rejects every failed join with the bare text "fail", which
+   * means nothing to a student.
+   */
+  if (error instanceof Error && error.message.trim().toLowerCase() === "fail") {
+    return "Zoom could not open the classroom. Please try again in a moment.";
+  }
+
   if (error instanceof Error && error.message) {
     return error.message;
   }
@@ -84,8 +126,7 @@ async function requestZoomAudioPermission(): Promise<boolean> {
   return result === PermissionsAndroid.RESULTS.GRANTED;
 }
 
-const ZoomLiveClass: React.FC<Props> = ({ data }) => {
-  const { ZoomViewer } = NativeModules;
+const ZoomLiveClass: React.FC<Props> = ({ data, onClassUnavailable }) => {
   const zoom = useZoom();
 
   const [isLiveStarted, setIsLiveStarted] = useState(false);
@@ -96,10 +137,8 @@ const ZoomLiveClass: React.FC<Props> = ({ data }) => {
   const isMountedRef = useRef(true);
   const joinInProgressRef = useRef(false);
 
-  const thumbnailUrl = useMemo(
-    () => getYoutubeThumbnail(data.youtubeUrl),
-    [data.youtubeUrl],
-  );
+  const thumbnailUrl = LIVE_CLASS_THUMBNAIL_URL;
+  const [thumbnailFailed, setThumbnailFailed] = useState(false);
 
   useEffect(() => {
     isMountedRef.current = true;
@@ -223,12 +262,6 @@ const ZoomLiveClass: React.FC<Props> = ({ data }) => {
 
       const joinData = await getLiveClassJoinData(data._id);
 
-      if (!joinData) {
-        throw new Error(
-          "The server did not return the Zoom meeting information.",
-        );
-      }
-
       const meetingNumber = String(joinData.meetingNumber ?? "").replace(
         /\D/g,
         "",
@@ -250,21 +283,39 @@ const ZoomLiveClass: React.FC<Props> = ({ data }) => {
 
       const password = String(joinData.password ?? "").trim();
 
+      const registrantToken = String(joinData.tk ?? "").trim();
+
       if (isMountedRef.current) {
         setJoinMessage("Connecting classroom audio...");
       }
 
-      if (Platform.OS === "android") {
-        await ZoomViewer.joinViewerMeeting(meetingNumber, password, userName);
-      } else {
-        await zoom.joinMeeting({
-          userName,
-          meetingNumber,
-          password,
-          noAudio: false,
-          noVideo: true,
-          userType: 1,
-        });
+      await waitForZoomReady(zoom.isInitialized);
+
+      const result = await zoom.joinMeeting({
+        userName,
+        meetingNumber,
+        password,
+        noAudio: false,
+        noVideo: true,
+        userType: 1,
+        /*
+         * Registration-only classes reject anyone without their personal
+         * registrant token. The native SDKs take it in `webinarToken`, for
+         * meetings as well as webinars.
+         */
+        ...(registrantToken && { webinarToken: registrantToken }),
+      });
+
+      /*
+       * Only a non-zero number is a failure. The iOS bridge reports success
+       * with Objective-C `resolve(0)`, where 0 is a nil object, so JavaScript
+       * receives null/undefined rather than the number 0 that Android sends.
+       * A real iOS failure rejects the promise and is handled in `catch`.
+       */
+      if (typeof result === "number" && result !== 0) {
+        throw new Error(
+          `Zoom could not join the classroom (code ${result}). Please try again.`,
+        );
       }
 
       if (isMountedRef.current) {
@@ -274,6 +325,10 @@ const ZoomLiveClass: React.FC<Props> = ({ data }) => {
       console.error("[ZoomLiveClass] Failed to join:", error);
 
       showError(getErrorMessage(error));
+
+      if (error instanceof LiveClassJoinError && error.isClassUnavailable) {
+        onClassUnavailable?.();
+      }
     } finally {
       joinInProgressRef.current = false;
 
@@ -285,28 +340,29 @@ const ZoomLiveClass: React.FC<Props> = ({ data }) => {
 
   return (
     <View className="overflow-hidden rounded-2xl border border-black/10 bg-black">
-      <ImageBackground
-        source={thumbnailUrl ? { uri: thumbnailUrl } : undefined}
-        className="h-[260px] w-full"
-        resizeMode="cover"
-      >
-        {/* Small dark overlay across the entire image */}
-        <View pointerEvents="none" className="absolute inset-0 bg-black/10" />
-
-        {/* Transparent at top, almost black at bottom */}
-        <LinearGradient
-          pointerEvents="none"
-          colors={[
-            "rgba(0,0,0,0.05)",
-            "rgba(0,0,0,0.2)",
-            "rgba(0,0,0,0.65)",
-            "rgba(0,0,0,0.95)",
-          ]}
-          locations={[0, 0.35, 0.7, 1]}
-          start={{ x: 0.5, y: 0 }}
-          end={{ x: 0.5, y: 1 }}
-          className="absolute inset-0"
-        />
+      {/*
+       * The thumbnail sits on its own, uncovered. It used to be the card's
+       * background under a dark gradient, the title, timer and button, which
+       * left almost none of it visible on a phone.
+       */}
+      <View style={{ width: "100%", aspectRatio: 16 / 9 }}>
+        {thumbnailFailed ? (
+          <LinearGradient
+            colors={["#1e1b4b", "#312e81", "#4338ca"]}
+            start={{ x: 0, y: 0 }}
+            end={{ x: 1, y: 1 }}
+            style={StyleSheet.absoluteFillObject}
+          />
+        ) : (
+          <RemoteImage
+            source={{ uri: thumbnailUrl }}
+            style={StyleSheet.absoluteFillObject}
+            resizeMode="cover"
+            priority="high"
+            accessibilityIgnoresInvertColors
+            onError={() => setThumbnailFailed(true)}
+          />
+        )}
 
         <View
           className={[
@@ -326,101 +382,97 @@ const ZoomLiveClass: React.FC<Props> = ({ data }) => {
             {isLiveStarted ? "Live" : "Scheduled"}
           </Text>
         </View>
+      </View>
 
-        <View className="flex-1 items-center justify-end px-6 pb-6">
-          <View className="mb-3 h-11 w-11 items-center justify-center rounded-full bg-light-primary">
-            <MaterialIcons
-              name={isLiveStarted ? "live-tv" : "timer"}
-              size={24}
-              color="#ffffff"
-            />
-          </View>
+      <View className="items-center px-6 pb-7 pt-5">
+        <Text
+          numberOfLines={2}
+          className="text-center text-2xl font-editorialLight capitalize tracking-tight text-white"
+        >
+          {data.title || "Live Class"}
+        </Text>
 
-          <Text
-            numberOfLines={2}
-            className="text-center text-xl font-saansSemiBold capitalize tracking-tight text-white"
-          >
-            {data.title || "Live Class"}
-          </Text>
+        {!isLiveStarted ? (
+          <View className="mt-4 items-center">
+            <Text className="mb-1 text-xs font-saansSemiBold uppercase tracking-widest text-white/70">
+              Starts In
+            </Text>
 
-          {!isLiveStarted ? (
-            <View className="mt-4 items-center">
-              <Text className="mb-1 text-xs font-saansSemiBold uppercase tracking-widest text-white/70">
-                Starts In
-              </Text>
-
-              <View className="rounded-lg border border-white/15 bg-white/10 px-5 py-2">
-                <Text className="font-saansSemiBold text-lg text-white">
-                  {timeLeft || "00h 00m 00s"}
-                </Text>
-              </View>
-
-              <Text className="mt-3 max-w-[280px] text-center text-sm font-saansMedium text-white/80">
-                You can join when the scheduled class begins.
+            <View className="rounded-lg border border-white/15 bg-white/10 px-5 py-2">
+              <Text className="font-saansSemiBold text-lg text-white">
+                {timeLeft || "00h 00m 00s"}
               </Text>
             </View>
-          ) : (
-            <>
-              <Text className="mt-2 max-w-[290px] text-center text-sm font-saansMedium text-white/85">
-                Tap below to join and connect classroom audio.
-              </Text>
 
-              <Pressable
-                accessibilityRole="button"
-                accessibilityLabel={
-                  isJoining ? "Joining live class" : "Join live class"
-                }
-                accessibilityHint="Opens the Zoom classroom with audio"
-                accessibilityState={{
-                  disabled: isJoining,
-                  busy: isJoining,
-                }}
-                disabled={isJoining}
-                onPress={handleJoinClass}
-                className={[
-                  "mt-5 min-w-[170px] rounded-full",
-                  "border border-white bg-white/10 px-7 py-3",
-                  isJoining ? "opacity-75" : "",
-                ]
-                  .filter(Boolean)
-                  .join(" ")}
-                style={({ pressed }) => ({
-                  transform: [
-                    {
-                      scale: pressed && !isJoining ? 0.98 : 1,
-                    },
-                  ],
-                  backgroundColor:
-                    pressed && !isJoining
-                      ? "rgba(255,255,255,0.2)"
-                      : "rgba(255,255,255,0.1)",
-                })}
-              >
-                <View className="flex-row items-center justify-center gap-x-2">
-                  {isJoining ? (
-                    <ActivityIndicator size="small" color="#ffffff" />
-                  ) : (
-                    <MaterialIcons name="headset" size={19} color="#ffffff" />
-                  )}
+            <Text className="mt-3 max-w-[280px] text-center text-sm font-saansMedium text-white/80">
+              You can join when the scheduled class begins.
+            </Text>
+          </View>
+        ) : (
+          <>
+            <Text
+              className="mt-2 max-w-[290px] text-center text-sm font-saansSemiBold text-white"
+              style={{
+                textShadowColor: "rgba(0,0,0,0.7)",
+                textShadowOffset: { width: 0, height: 1 },
+                textShadowRadius: 4,
+              }}
+            >
+              Tap below to join and connect classroom audio.
+            </Text>
 
-                  <Text className="text-sm font-saansSemiBold uppercase tracking-tight text-white">
-                    {isJoining ? "Joining..." : "Join Class"}
-                  </Text>
-                </View>
-              </Pressable>
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel={
+                isJoining ? "Joining live class" : "Join live class"
+              }
+              accessibilityHint="Opens the Zoom classroom with audio"
+              accessibilityState={{
+                disabled: isJoining,
+                busy: isJoining,
+              }}
+              disabled={isJoining}
+              onPress={handleJoinClass}
+              className={[
+                "mt-5 min-w-[170px] rounded-full",
+                "border border-white bg-white px-7 py-3",
+                isJoining ? "opacity-75" : "",
+              ]
+                .filter(Boolean)
+                .join(" ")}
+              style={({ pressed }) => ({
+                transform: [
+                  {
+                    scale: pressed && !isJoining ? 0.98 : 1,
+                  },
+                ],
+                backgroundColor: pressed && !isJoining ? "#F3F4F6" : "#FFFFFF",
+              })}
+            >
+              <View className="flex-row items-center justify-center gap-x-2">
+                {isJoining ? (
+                  <ActivityIndicator size="small" color="#111827" />
+                ) : (
+                  <MaterialIcons name="headset" size={19} color="#111827" />
+                )}
 
-              {isJoining && joinMessage ? (
-                <Text
-                  accessibilityLiveRegion="polite"
-                  className="mt-2 text-center text-xs font-saansMedium text-white/75"
-                >
-                  {joinMessage}
+                <Text className="text-sm font-saansSemiBold uppercase tracking-tight text-light-primary">
+                  {isJoining ? "Joining..." : "Join Class"}
                 </Text>
-              ) : null}
-            </>
-          )}
-        </View>
-      </ImageBackground>
+              </View>
+            </Pressable>
+
+            {isJoining && joinMessage ? (
+              <Text
+                accessibilityLiveRegion="polite"
+                className="mt-2 text-center text-xs font-saansMedium text-white/75"
+              >
+                {joinMessage}
+              </Text>
+            ) : null}
+          </>
+        )}
+      </View>
     </View>
   );
 };

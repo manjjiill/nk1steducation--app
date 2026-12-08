@@ -2,16 +2,96 @@ import React, { useMemo } from "react";
 import { useWindowDimensions } from "react-native";
 import RenderHtml from "react-native-render-html";
 import { fontFamily } from "../../constants/fonts";
+import { prepareNoticeHtml } from "../../lib/richText/noticeHtml";
 
 type RichTextProps = {
   html?: string | null;
   contentWidth?: number;
+  /**
+   * "compact" (default) squeezes the text into as little height as possible,
+   * for descriptions and discussion posts.
+   *
+   * "notice" keeps the structure the admin wrote in the dashboard editor:
+   * separate paragraphs, headings, quotes and tappable links.
+   */
+  variant?: "compact" | "notice";
 };
 
-export function RichText({ html, contentWidth }: RichTextProps) {
+/*
+ * Extra styles for the "notice" variant, layered over the compact ones.
+ * Defined once so RenderHtml does not see a new object on every render.
+ */
+const NOTICE_TAG_STYLES = {
+  p: {
+    marginTop: 0,
+    marginBottom: 10,
+    paddingTop: 0,
+    paddingBottom: 0,
+    fontFamily: fontFamily.saansMedium,
+    fontSize: 14,
+    lineHeight: 21,
+    color: "#464646",
+  },
+  li: {
+    marginBottom: 2,
+    padding: 0,
+    fontFamily: fontFamily.saansMedium,
+    fontSize: 14,
+    lineHeight: 21,
+    color: "#464646",
+  },
+  ul: {
+    marginTop: 0,
+    marginBottom: 8,
+    paddingLeft: 18,
+  },
+  ol: {
+    marginTop: 0,
+    marginBottom: 8,
+    paddingLeft: 18,
+  },
+  h2: {
+    marginTop: 8,
+    marginBottom: 6,
+    fontFamily: fontFamily.saansBold,
+    fontWeight: "700",
+    fontSize: 18,
+    lineHeight: 24,
+    color: "#111827",
+  },
+  h3: {
+    marginTop: 6,
+    marginBottom: 6,
+    fontFamily: fontFamily.saansSemiBold,
+    fontWeight: "600",
+    fontSize: 16,
+    lineHeight: 22,
+    color: "#111827",
+  },
+  blockquote: {
+    marginTop: 4,
+    marginBottom: 10,
+    marginLeft: 0,
+    marginRight: 0,
+    paddingLeft: 12,
+    borderLeftWidth: 3,
+    borderLeftColor: "#c7d2fe",
+  },
+} as const;
+
+export function RichText({
+  html,
+  contentWidth,
+  variant = "compact",
+}: RichTextProps) {
   const { width } = useWindowDimensions();
 
-  const cleanedHtml = useMemo(() => cleanHtml(html), [html]);
+  const isNotice = variant === "notice";
+
+  const cleanedHtml = useMemo(
+    () => (isNotice ? prepareNoticeHtml(html) : cleanHtml(html)),
+    [html, isNotice],
+  );
 
   return (
     <RenderHtml
@@ -37,7 +117,7 @@ export function RichText({ html, contentWidth }: RichTextProps) {
       baseStyle={{
         fontFamily: fontFamily.saansMedium,
         fontSize: 14,
-        lineHeight: 18,
+        lineHeight: isNotice ? 21 : 18,
         color: "#393939",
         margin: 0,
         padding: 0,
@@ -110,6 +190,7 @@ export function RichText({ html, contentWidth }: RichTextProps) {
           color: "#2563eb",
           textDecorationLine: "underline",
         },
+        ...(isNotice ? NOTICE_TAG_STYLES : null),
       }}
     />
   );

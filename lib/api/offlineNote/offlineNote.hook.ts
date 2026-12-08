@@ -6,6 +6,35 @@ import {
   removeOfflineNote,
   saveNoteForOffline,
 } from "./offlineNote.api";
+import { deleteOfflineNoteSecurely } from "../../offline/secureOfflineNote";
+import type { OfflineNote } from "./offlineNote.type";
+
+/** Take a removed note off the Saved Notes list at once, before the refetch. */
+function dropFromSavedList(
+  queryClient: ReturnType<typeof useQueryClient>,
+  noteId: string,
+) {
+  queryClient.setQueryData<OfflineNote[]>(["offline-notes", "me"], (list) =>
+    list?.filter((entry) => {
+      const id =
+        typeof (entry.note as unknown) === "string"
+          ? (entry.note as unknown as string)
+          : entry.note?._id;
+      return id !== noteId;
+    }),
+  );
+}
+
+async function removeOfflineNoteAndLocalFile(noteId: string) {
+  const removed = await removeOfflineNote(noteId);
+
+  if (!removed) {
+    throw new Error("The offline note could not be removed");
+  }
+
+  await deleteOfflineNoteSecurely(noteId);
+  return true;
+}
 
 export function useMyOfflineNotes(enabled = true) {
   const offlineNotesQuery = useQuery({
@@ -85,8 +114,9 @@ export function useRemoveOfflineNote() {
   const queryClient = useQueryClient();
 
   const mutation = useMutation({
-    mutationFn: removeOfflineNote,
+    mutationFn: removeOfflineNoteAndLocalFile,
     onSuccess: (_, noteId) => {
+      dropFromSavedList(queryClient, noteId);
       queryClient.invalidateQueries({
         queryKey: ["offline-notes", "me"],
       });
@@ -120,8 +150,9 @@ export function useToggleOfflineNote(noteId?: string) {
   });
 
   const removeMutation = useMutation({
-    mutationFn: removeOfflineNote,
+    mutationFn: removeOfflineNoteAndLocalFile,
     onSuccess: (_, removedNoteId) => {
+      dropFromSavedList(queryClient, removedNoteId);
       queryClient.invalidateQueries({
         queryKey: ["offline-notes", "me"],
       });

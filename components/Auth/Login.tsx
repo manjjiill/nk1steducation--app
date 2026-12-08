@@ -1,6 +1,6 @@
 import Toast from "react-native-toast-message";
 import { z } from "zod";
-import { View } from "react-native";
+import { Platform, View } from "react-native";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { Input } from "../ui/Input";
@@ -12,10 +12,11 @@ import { router } from "expo-router";
 import { Pressable } from "react-native";
 import { useAuth } from "../../lib/api/auth/auth.hook";
 import { showErrorToast } from "../../utils/showErrorToast";
+import { getLocales } from "expo-localization";
 import {
-  GoogleSignin,
   statusCodes,
 } from "@react-native-google-signin/google-signin";
+import { signInWithGoogleAccountPicker } from "../../lib/google/googleSignin";
 
 const loginSchema = z.object({
   email: z.string().email("Enter a valid email"),
@@ -28,6 +29,13 @@ export default function Login() {
   const { login, isLoggingIn, loginWithGoogle, isLoggingInWithGoogle } =
     useAuth();
 
+  const isNepal = getLocales().some(
+    (locale) => locale.regionCode?.toUpperCase() === "NP",
+  );
+
+  const showGoogleLogin =
+    Platform.OS === "android" || (Platform.OS === "ios" && isNepal);
+
   const { control, handleSubmit } = useForm<LoginForm>({
     resolver: zodResolver(loginSchema),
     defaultValues: {
@@ -38,7 +46,6 @@ export default function Login() {
 
   const onSubmit = async (data: LoginForm) => {
     try {
-
       await login({
         email: data.email.trim().toLowerCase(),
         password: data.password,
@@ -58,7 +65,9 @@ export default function Login() {
 
   const handleGoogleLogin = async () => {
     try {
-      const userInfo = await GoogleSignin.signIn();
+      const userInfo = await signInWithGoogleAccountPicker();
+
+      if (userInfo.type === "cancelled") return;
 
       const idToken = userInfo.data?.idToken;
 
@@ -66,7 +75,9 @@ export default function Login() {
         throw new Error("Google ID token not found");
       }
 
-      await loginWithGoogle({ idToken });
+      await loginWithGoogle({
+        idToken,
+      });
 
       Toast.show({
         type: "success",
@@ -90,6 +101,7 @@ export default function Login() {
           text1: "Google Play Services unavailable",
           text2: "Please update Google Play Services and try again.",
         });
+
         return;
       }
 
@@ -97,13 +109,21 @@ export default function Login() {
     }
   };
 
+  const isLoginPending = isLoggingIn || isLoggingInWithGoogle;
+
   return (
     <View className="gap-5">
-      <GoogleButton
-        onPress={handleGoogleLogin}
-        disabled={isLoggingInWithGoogle}
-      />
-      <Separator />
+      {showGoogleLogin && (
+        <>
+          <GoogleButton
+            onPress={handleGoogleLogin}
+            disabled={isLoginPending}
+            loading={isLoggingInWithGoogle}
+          />
+
+          <Separator />
+        </>
+      )}
 
       <Input
         control={control}

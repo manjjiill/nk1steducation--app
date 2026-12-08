@@ -7,12 +7,17 @@ import { Ionicons } from "@expo/vector-icons";
 import { PageBanner } from "../ui/PageBanner";
 import { P } from "../ui/Typography";
 import NoResults from "../ui/NoResults";
-import { NoteCard } from "../Cards/Note";
+import { NoteCard, type NoteViewContext } from "../Cards/Note";
 import {
   useMyOfflineNotes,
   useRemoveOfflineNote,
 } from "../../lib/api/offlineNote/offlineNote.hook";
-import { prepareOfflineNoteForViewing } from "../../lib/offline/secureOfflineNote";
+import {
+  canStreamOfflineNote,
+  deleteTempOfflinePdf,
+  isOfflineNoteCancelled,
+  prepareOfflineNoteForViewing,
+} from "../../lib/offline/secureOfflineNote";
 import { showErrorToast } from "../../utils/showErrorToast";
 
 const SAVED_NOTES_SWIPE_HINT_KEY = "saved_notes_swipe_hint_seen";
@@ -27,6 +32,12 @@ export default function SavedNotes() {
     useMyOfflineNotes();
 
   const { removeOffline } = useRemoveOfflineNote();
+
+  // Entries whose note no longer exists render nothing; leave them out so an
+  // empty list shows the "No saved notes" message instead of a blank page.
+  const visibleNotes = offlineNotes.filter(
+    (entry) => entry.note && typeof entry.note === "object",
+  );
 
   useEffect(() => {
     if (isLoadingOfflineNotes) return;
@@ -62,9 +73,33 @@ export default function SavedNotes() {
     };
   }, [isLoadingOfflineNotes, errorOfflineNotes, offlineNotes.length]);
 
-  const handleViewNote = async (noteId: string, title: string) => {
+  const handleViewNote = async (
+    noteId: string,
+    title: string,
+    { onProgress, signal }: NoteViewContext,
+  ) => {
     try {
-      const tempPdfUri = await prepareOfflineNoteForViewing(noteId);
+      // Newer saved notes open at once and are decrypted page by page.
+      if (canStreamOfflineNote(noteId)) {
+        onProgress(1);
+        router.push({
+          pathname: "/pdf-viewer",
+          params: { title, noteId, isOffline: "true", offlineStream: "true" },
+        });
+        return;
+      }
+
+      // Older ones are decrypted in full first (with progress and cancel).
+      const tempPdfUri = await prepareOfflineNoteForViewing(noteId, {
+        onProgress,
+        signal,
+      });
+
+      // Cancelled just as it finished: stay on the list.
+      if (signal.aborted) {
+        void deleteTempOfflinePdf(noteId);
+        return;
+      }
 
       router.push({
         pathname: "/pdf-viewer",
@@ -76,6 +111,7 @@ export default function SavedNotes() {
         },
       });
     } catch (error) {
+      if (isOfflineNoteCancelled(error)) return;
       showErrorToast(error, "Could not open note");
     }
   };
@@ -138,7 +174,7 @@ export default function SavedNotes() {
               description="Something went wrong while loading your saved notes."
             />
           </View>
-        ) : offlineNotes?.length > 0 ? (
+        ) : visibleNotes.length > 0 ? (
           <View className="px-6 mt-6 gap-4">
             {showSwipeHint && (
               <View className="flex-row items-center gap-2 rounded-2xl bg-light-background border border-black/10 px-3.5 py-3">
@@ -153,7 +189,7 @@ export default function SavedNotes() {
               </View>
             )}
 
-            {offlineNotes.map((offlineNote, index) => {
+            {visibleNotes.map((offlineNote, index) => {
               const note = offlineNote.note;
 
               if (!note) return null;
@@ -162,7 +198,9 @@ export default function SavedNotes() {
                 <NoteCard
                   key={offlineNote._id}
                   title={note.title}
-                  onView={() => handleViewNote(note._id, note.title)}
+                  onView={(context) =>
+                    handleViewNote(note._id, note.title, context)
+                  }
                   onDelete={() => handleDeleteNote(note._id, note.title)}
                   isDeleting={deletingNoteId === note._id}
                   hintSwipe={showSwipeHint && index === 0}

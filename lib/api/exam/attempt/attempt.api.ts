@@ -4,10 +4,26 @@ import type {
   GetExamAttemptsResponse,
   GetExamLeaderboardResponse,
   GetMyExamAttemptResponse,
+  SaveExamAttemptAnswersResponse,
   StartMyExamAttemptResponse,
   SubmitExamAttemptPayload,
   SubmitExamAttemptResponse,
 } from "./attempt.type";
+
+/** Records how far this phone's clock is from the server's. */
+function withClockOffset<T extends { serverNow?: string }>(
+  response: T,
+): T & { clockOffsetMs?: number } {
+  const serverTime = response.serverNow
+    ? new Date(response.serverNow).getTime()
+    : NaN;
+
+  if (Number.isNaN(serverTime)) {
+    return response;
+  }
+
+  return { ...response, clockOffsetMs: serverTime - Date.now() };
+}
 
 export async function getExamAttempts(
   examId: string,
@@ -66,8 +82,7 @@ export async function getMyExamAttempt(
     throw new Error("Failed to fetch your exam attempt");
   }
 
-
-  return response;
+  return withClockOffset(response);
 }
 
 export async function startExamAttempt(
@@ -91,7 +106,31 @@ export async function startExamAttempt(
     throw new Error("Failed to start exam");
   }
 
-  return response;
+  return withClockOffset(response);
+}
+
+/**
+ * Saves every answer picked so far on the server. If the exam then ends
+ * without a submit reaching the server, these are the answers that get graded.
+ */
+export async function saveExamAttemptAnswers(
+  examId: string,
+  payload: SubmitExamAttemptPayload,
+): Promise<SaveExamAttemptAnswersResponse> {
+  if (!examId) {
+    throw new Error("Exam id is required");
+  }
+
+  const safeExamId = encodeURIComponent(examId);
+
+  return apiFetch<SaveExamAttemptAnswersResponse>(
+    `/v1/exams/${safeExamId}/attempts/me/answers`,
+    {
+      method: "PUT",
+      auth: true,
+      body: JSON.stringify(payload),
+    },
+  );
 }
 
 export async function submitExamAttempt(

@@ -35,3 +35,29 @@ export function formatExamTimer(totalSeconds: number) {
 
   return `${mm}:${ss}`;
 }
+
+/*
+ * The app's timer ends this much before the server's deadline, so the submit
+ * it sends at zero has time to travel and still arrive before the deadline.
+ */
+const EXAM_DEADLINE_MARGIN_MS = 2000;
+
+/**
+ * An attempt's deadline as a time on this phone's clock, or null if unknown.
+ *
+ * `expiresAt` is server time. `clockOffsetMs` (server time minus phone time,
+ * measured when the attempt was fetched) moves it onto the phone's clock, so
+ * a countdown against `Date.now()` ends when the server's deadline does.
+ */
+export function getAttemptDeadlineMs(params: {
+  expiresAt?: string | null;
+  clockOffsetMs?: number | null;
+}) {
+  if (!params.expiresAt) return null;
+
+  const expiresAt = new Date(params.expiresAt).getTime();
+
+  if (Number.isNaN(expiresAt)) return null;
+
+  return expiresAt - (params.clockOffsetMs ?? 0) - EXAM_DEADLINE_MARGIN_MS;
+}

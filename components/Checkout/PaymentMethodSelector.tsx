@@ -1,6 +1,8 @@
-import React, { useEffect, useMemo, useState } from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
 import {
   ActivityIndicator,
+  Image,
+  Keyboard,
   Pressable,
   ScrollView,
   Text,
@@ -8,15 +10,18 @@ import {
   View,
 } from "react-native";
 import {
+  Check,
   CreditCard,
   Landmark,
-  LockKeyhole,
   MonitorSmartphone,
   Search,
   Smartphone,
   WalletCards,
   X,
 } from "lucide-react-native";
+import { useQuery } from "@tanstack/react-query";
+import RemoteImage from "@/components/ui/RemoteImage";
+import { ESEWA_INSTRUMENT_CODE, getEsewaConfig } from "@/lib/payment/esewa";
 import type {
   GroupedInstrument,
   Instrument,
@@ -117,6 +122,119 @@ function CategoryIcon({
   return <Landmark size={19} color={color} />;
 }
 
+const WALLET_BANK_TYPE = "CheckoutGateway";
+
+/** Used until the backend reports its configured eSewa discount. */
+const DEFAULT_ESEWA_DISCOUNT = 100;
+
+function esewaMatchesSearch(search: string) {
+  const query = normalize(search);
+
+  return !query || "esewa wallet".includes(query) || query.includes("esewa");
+}
+
+function getInitials(name: string) {
+  const words = name.trim().split(/\s+/).filter(Boolean);
+
+  if (!words.length) return "?";
+
+  return words.length === 1
+    ? words[0].slice(0, 2).toUpperCase()
+    : (words[0][0] + words[1][0]).toUpperCase();
+}
+
+/** The bank or wallet logo NPS sends, or its initials when there is none. */
+function InstrumentLogo({ instrument }: { instrument: Instrument }) {
+  const [failed, setFailed] = useState(false);
+
+  const name =
+    instrument.InstitutionName ||
+    instrument.InstrumentName ||
+    instrument.InstrumentCode;
+
+  return (
+    <View className="h-12 w-12 items-center justify-center overflow-hidden rounded-xl border border-black/[.06] bg-white">
+      {instrument.LogoUrl && !failed ? (
+        <RemoteImage
+          source={{ uri: instrument.LogoUrl }}
+          resizeMode="contain"
+          style={{ width: 36, height: 36 }}
+          accessibilityLabel={name}
+          onError={() => setFailed(true)}
+        />
+      ) : (
+        <Text className="font-saansBold text-sm text-light-primary">
+          {getInitials(name)}
+        </Text>
+      )}
+    </View>
+  );
+}
+
+function SelectedMark({ selected }: { selected: boolean }) {
+  return selected ? (
+    <View className="h-6 w-6 items-center justify-center rounded-full bg-light-primary">
+      <Check size={14} color="#ffffff" strokeWidth={3} />
+    </View>
+  ) : (
+    <View className="h-6 w-6 rounded-full border-2 border-black/15" />
+  );
+}
+
+function EsewaOption({
+  selected,
+  offerText,
+  onPress,
+}: {
+  selected: boolean;
+  offerText: string | null;
+  onPress: () => void;
+}) {
+  return (
+    <Pressable
+      accessibilityRole="radio"
+      accessibilityState={{ checked: selected }}
+      accessibilityLabel="Pay with eSewa"
+      onPress={onPress}
+      className={`flex-row items-center rounded-2xl border p-3.5 ${
+        selected
+          ? "border-[#60BB46] bg-[#60BB46]/[.08]"
+          : "border-[#60BB46]/30 bg-[#60BB46]/[.04] active:bg-[#60BB46]/[.08]"
+      }`}
+    >
+      {/* Same white tile as the bank logos, logo centred inside it. */}
+      <View className="h-12 w-12 items-center justify-center rounded-xl border border-black/[.06] bg-white">
+        <Image
+          source={require("@/assets/images/esewa.webp")}
+          style={{ width: 30, height: 30, borderRadius: 7 }}
+          resizeMode="contain"
+          accessibilityIgnoresInvertColors
+        />
+      </View>
+
+      <View className="ml-3.5 flex-1">
+        <Text className="font-saansSemiBold text-[15px] text-black/85">
+          eSewa
+        </Text>
+
+        {offerText ? (
+          <Text className="mt-0.5 font-saansMedium text-xs text-[#2f8f1f]">
+            {offerText}
+          </Text>
+        ) : null}
+      </View>
+
+      {selected ? (
+        <View className="h-6 w-6 items-center justify-center rounded-full bg-[#60BB46]">
+          <Check size={14} color="#ffffff" strokeWidth={3} />
+        </View>
+      ) : (
+        <View className="h-6 w-6 rounded-full border-2 border-black/15" />
+      )}
+    </Pressable>
+  );
+}
+
 export default function PaymentMethodSelector({
   value,
   groups,
@@ -128,6 +246,47 @@ export default function PaymentMethodSelector({
   const [activeBankType, setActiveBankType] = useState("");
 
   const [search, setSearch] = useState("");
+
+  const [isSearchFocused, setIsSearchFocused] = useState(false);
+
+  const searchInputRef = useRef<TextInput>(null);
+
+  /*
+   * Closing the keyboard (back button, swipe) should also leave the search
+   * field, so it does not stay highlighted.
+   */
+  useEffect(() => {
+    const subscription = Keyboard.addListener("keyboardDidHide", () => {
+      searchInputRef.current?.blur();
+    });
+
+    return () => subscription.remove();
+  }, []);
+
+  const { data: esewaConfig } = useQuery({
+    queryKey: ["esewa-config"],
+    queryFn: getEsewaConfig,
+    staleTime: 5 * 60 * 1000,
+    retry: false,
+  });
+
+  /*
+   * Shown unless the backend says eSewa is off (neither the app flow nor the
+   * web checkout). While the config loads it is shown, as before.
+   */
+  const isEsewaAvailable =
+    !esewaConfig ||
+    (esewaConfig.enabled &&
+      (esewaConfig.flows.INTENT || esewaConfig.flows.EPAY));
+
+  const esewaDiscount =
+    esewaConfig && esewaConfig.discountAmount > 0
+      ? esewaConfig.discountAmount
+      : DEFAULT_ESEWA_DISCOUNT;
+
+  const esewaOfferText = esewaDiscount
+    ? `Get Rs. ${esewaDiscount} off when you pay with eSewa`
+    : null;
 
   const sortedGroups = useMemo(() => {
     return groups
@@ -151,8 +310,14 @@ export default function PaymentMethodSelector({
           instrumentMatchesSearch(instrument, group.bankType, search),
         ),
       }))
-      .filter((group) => group.instruments.length > 0);
-  }, [search, sortedGroups]);
+      .filter(
+        (group) =>
+          group.instruments.length > 0 ||
+          (group.bankType === WALLET_BANK_TYPE &&
+            isEsewaAvailable &&
+            esewaMatchesSearch(search)),
+      );
+  }, [isEsewaAvailable, search, sortedGroups]);
 
   /*
    * Select the first available category when:
@@ -186,6 +351,10 @@ export default function PaymentMethodSelector({
       return;
     }
 
+    if (value.instrument === ESEWA_INSTRUMENT_CODE) {
+      return;
+    }
+
     const selectionStillExists = sortedGroups.some((group) =>
       group.instruments.some(
         (instrument) =>
@@ -208,7 +377,11 @@ export default function PaymentMethodSelector({
   };
 
   return (
-    <View className="mb-6 overflow-hidden rounded-3xl border border-black/10 bg-white p-4">
+    <Pressable
+      accessible={false}
+      onPress={Keyboard.dismiss}
+      className="mb-6 overflow-hidden rounded-3xl border border-black/10 bg-white p-4"
+    >
       <View className="mb-5">
         <Text className="font-editorialMedium text-xl text-black/90">
           Payment Method
@@ -217,31 +390,6 @@ export default function PaymentMethodSelector({
         <Text className="mt-1 font-saansMedium text-sm text-black/55">
           Choose how you want to complete your payment.
         </Text>
-      </View>
-
-      {/* Disabled eSewa */}
-      <View className="mb-4 flex-row items-center rounded-2xl bg-black/[.025] p-4 opacity-60">
-        <View className="h-12 w-12 items-center justify-center rounded-xl bg-[#60BB46]/10">
-          <WalletCards size={22} color="#60BB46" />
-        </View>
-
-        <View className="ml-4 flex-1">
-          <Text className="font-editorialMedium text-base text-black/80">
-            eSewa
-          </Text>
-
-          <Text className="mt-0.5 font-saansMedium text-xs text-black/40">
-            Direct eSewa payment
-          </Text>
-        </View>
-
-        <View className="flex-row items-center gap-1.5 rounded-full bg-red-600 px-3 py-1.5">
-          <LockKeyhole size={12} color="#ffffff" />
-
-          <Text className="font-saansSemiBold text-[10px] uppercase text-white">
-            Coming Soon
-          </Text>
-        </View>
       </View>
 
       {isLoading ? (
@@ -277,6 +425,52 @@ export default function PaymentMethodSelector({
         </View>
       ) : (
         <>
+          {/* Search */}
+          <View
+            className={`mb-4 h-12 flex-row items-center rounded-full border bg-white px-4 ${
+              isSearchFocused ? "border-light-primary" : "border-black/[.08]"
+            }`}
+            style={{
+              shadowColor: "#5749da",
+              shadowOpacity: isSearchFocused ? 0.18 : 0.06,
+              shadowRadius: isSearchFocused ? 12 : 8,
+              shadowOffset: { width: 0, height: 4 },
+              elevation: isSearchFocused ? 4 : 1,
+            }}
+          >
+            <Search
+              size={18}
+              color={isSearchFocused ? "#5749da" : "rgba(0,0,0,0.35)"}
+            />
+
+            <TextInput
+              ref={searchInputRef}
+              value={search}
+              onChangeText={setSearch}
+              onFocus={() => setIsSearchFocused(true)}
+              onBlur={() => setIsSearchFocused(false)}
+              placeholder="Search banks and wallets"
+              placeholderTextColor="rgba(0,0,0,0.35)"
+              autoCapitalize="none"
+              autoCorrect={false}
+              returnKeyType="search"
+              clearButtonMode="never"
+              className="h-12 flex-1 px-3 font-saansMedium text-[15px] text-black/85"
+            />
+
+            {search.length > 0 ? (
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel="Clear payment search"
+                onPress={clearSearch}
+                hitSlop={10}
+                className="h-7 w-7 items-center justify-center rounded-full bg-black/[.06]"
+              >
+                <X size={14} color="rgba(0,0,0,0.6)" />
+              </Pressable>
+            ) : null}
+          </View>
+
           {/* Category tabs */}
           <ScrollView
             horizontal
@@ -296,6 +490,7 @@ export default function PaymentMethodSelector({
                 <Pressable
                   key={group.bankType}
                   onPress={() => {
+                    Keyboard.dismiss();
                     setActiveBankType(group.bankType);
                   }}
                   className={`flex-row items-center gap-2 rounded-full px-4 py-2.5 ${
@@ -320,35 +515,6 @@ export default function PaymentMethodSelector({
             })}
           </ScrollView>
 
-          {/* Search */}
-          <View className="mb-4 flex-row items-center rounded-2xl border border-black/10 bg-black/[.025] px-4">
-            <Search size={19} color="rgba(0,0,0,0.4)" />
-
-            <TextInput
-              value={search}
-              onChangeText={setSearch}
-              placeholder="Search bank or payment method"
-              placeholderTextColor="rgba(0,0,0,0.35)"
-              autoCapitalize="none"
-              autoCorrect={false}
-              returnKeyType="search"
-              clearButtonMode="never"
-              className="h-12 flex-1 px-3 font-saansMedium text-sm text-black/80"
-            />
-
-            {search.length > 0 ? (
-              <Pressable
-                accessibilityRole="button"
-                accessibilityLabel="Clear payment search"
-                onPress={clearSearch}
-                hitSlop={10}
-                className="h-8 w-8 items-center justify-center rounded-full bg-black/5"
-              >
-                <X size={16} color="rgba(0,0,0,0.55)" />
-              </Pressable>
-            ) : null}
-          </View>
-
           {filteredGroups.length === 0 ? (
             <View className="items-center py-10">
               <Search size={25} color="rgba(0,0,0,0.25)" />
@@ -367,53 +533,81 @@ export default function PaymentMethodSelector({
               </Pressable>
             </View>
           ) : (
-            <View className="gap-3">
+            <View className="gap-2.5">
+              {selectedGroup?.bankType === WALLET_BANK_TYPE &&
+              isEsewaAvailable &&
+              esewaMatchesSearch(search) ? (
+                <EsewaOption
+                  selected={
+                    value?.bankType === WALLET_BANK_TYPE &&
+                    value.instrument === ESEWA_INSTRUMENT_CODE
+                  }
+                  offerText={esewaOfferText}
+                  onPress={() => {
+                    Keyboard.dismiss();
+                    onChange({
+                      bankType: WALLET_BANK_TYPE,
+                      instrument: ESEWA_INSTRUMENT_CODE,
+                    });
+                  }}
+                />
+              ) : null}
+
               {selectedGroup?.instruments.map((instrument: Instrument) => {
                 const isSelected =
                   value?.bankType === selectedGroup.bankType &&
                   value.instrument === instrument.InstrumentCode;
 
+                const name =
+                  instrument.InstrumentName ||
+                  instrument.InstitutionName ||
+                  instrument.InstrumentCode;
+
+                const subtitle =
+                  instrument.InstitutionName &&
+                  instrument.InstitutionName !== instrument.InstrumentName
+                    ? instrument.InstitutionName
+                    : null;
+
                 return (
                   <Pressable
                     key={instrument.InstrumentCode}
+                    accessibilityRole="radio"
+                    accessibilityState={{ checked: isSelected }}
                     onPress={() => {
+                      Keyboard.dismiss();
                       onChange({
                         bankType: selectedGroup.bankType,
-
                         instrument: instrument.InstrumentCode,
                       });
                     }}
-                    className={`flex-row items-center rounded-2xl border p-4 ${
+                    className={`flex-row items-center rounded-2xl border p-3.5 ${
                       isSelected
-                        ? "border-light-primary bg-light-primary/10"
-                        : "border-black/10 bg-black/[.015]"
+                        ? "border-light-primary bg-light-primary/[.06]"
+                        : "border-black/[.07] bg-white active:bg-black/[.02]"
                     }`}
                   >
-                    <View
-                      className={`h-6 w-6 items-center justify-center rounded-full border-2 ${
-                        isSelected ? "border-light-primary" : "border-black/20"
-                      }`}
-                    >
-                      {isSelected ? (
-                        <View className="h-3.5 w-3.5 rounded-full bg-light-primary" />
-                      ) : null}
-                    </View>
+                    <InstrumentLogo instrument={instrument} />
 
-                    <View className="ml-4 flex-1">
-                      <Text className="font-saansSemiBold text-base text-black/75">
-                        {instrument.InstrumentName ||
-                          instrument.InstitutionName ||
-                          instrument.InstrumentCode}
+                    <View className="ml-3.5 flex-1">
+                      <Text
+                        numberOfLines={1}
+                        className="font-saansSemiBold text-[15px] text-black/85"
+                      >
+                        {name}
                       </Text>
 
-                      {instrument.InstitutionName &&
-                      instrument.InstitutionName !==
-                        instrument.InstrumentName ? (
-                        <Text className="mt-1 font-saansMedium text-xs text-black/45">
-                          {instrument.InstitutionName}
+                      {subtitle ? (
+                        <Text
+                          numberOfLines={1}
+                          className="mt-0.5 font-saansMedium text-xs text-black/45"
+                        >
+                          {subtitle}
                         </Text>
                       ) : null}
                     </View>
+
+                    <SelectedMark selected={isSelected} />
                   </Pressable>
                 );
               })}
@@ -421,6 +615,6 @@ export default function PaymentMethodSelector({
           )}
         </>
       )}
-    </View>
+    </Pressable>
   );
 }

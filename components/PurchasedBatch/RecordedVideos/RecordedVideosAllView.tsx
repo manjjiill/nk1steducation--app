@@ -44,11 +44,11 @@ const RecordedVideosAllView: React.FC<Props> = ({
   return (
     <BottomSheet visible={visible} onClose={onClose} heightPercent={75}>
       <View className="px-6 pt-4">
-        <Text className="text-4xl font-editorialRegular tracking-tight text-light-primary">
+        <Text className="text-3xl font-editorialRegular tracking-tight text-light-primary">
           {title}
         </Text>
 
-        <Text className="mt-2 text-base font-saansMedium text-gray-500">
+        <Text className="mt-1.5 text-sm font-saansMedium text-gray-500">
           {items.length} videos available
         </Text>
       </View>

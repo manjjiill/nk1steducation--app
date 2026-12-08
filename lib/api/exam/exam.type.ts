@@ -7,6 +7,10 @@ export interface ExamCategory {
   name: string;
 }
 
+export interface ExamCategoryWithCount extends ExamCategory {
+  publishedExamCount: number;
+}
+
 export interface ExamQuestionOption {
   _id?: string;
   id?: string;
@@ -76,6 +80,16 @@ export type GetPublicBatchExamsParams = {
   page?: number;
   limit?: number;
   fields?: string;
+  category?: string;
+};
+
+export type PublicBatchExamCategoriesResponse = {
+  status: "success" | "fail";
+  dataCount: number;
+  data: {
+    examCategories: ExamCategoryWithCount[];
+    totalPublishedExams: number;
+  };
 };
 
 export type PublicBatchExamResponse = {

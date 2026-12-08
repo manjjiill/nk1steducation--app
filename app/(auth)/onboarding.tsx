@@ -46,7 +46,7 @@ export default function Onboarding() {
   return (
     <View style={styles.container}>
       <ImageBackground
-        source={require("../../assets/images/onboarding.png")}
+        source={require("../../assets/images/onboarding.webp")}
         style={styles.image}
         resizeMode="cover"
       >

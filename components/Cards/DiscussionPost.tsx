@@ -1,17 +1,12 @@
 import React, { useMemo, useState } from "react";
-import {
-  Image,
-  Pressable,
-  Text,
-  useWindowDimensions,
-  View,
-} from "react-native";
+import { Pressable, Text, useWindowDimensions, View } from "react-native";
 import { LinearGradient } from "expo-linear-gradient";
 import { Ionicons } from "@expo/vector-icons";
 import { RichText } from "@/components/ui/RichText";
 import { formatTimeAgo } from "@/utils";
 import AnimatedHeartButton from "../ui/HeartButton";
 import Toast from "react-native-toast-message";
+import RemoteImage from "../ui/RemoteImage";
 
 export type DiscussionPostUser = {
   _id?: string;
@@ -108,7 +103,7 @@ export function DiscussionPostCard({
               className="mb-5 flex-row items-center gap-3 relative z-20"
             >
               {post.user?.photo ? (
-                <Image
+                <RemoteImage
                   source={{ uri: post.user.photo }}
                   className="h-12 w-12 rounded-full bg-gray-200"
                   resizeMode="cover"
@@ -198,7 +193,7 @@ export function DiscussionPostCard({
 
           {post.imageUrl ? (
             <View className="px-5 mb-[2.25rem]">
-              <Image
+              <RemoteImage
                 source={{ uri: post.imageUrl }}
                 className="w-full rounded-xl"
                 resizeMode="cover"

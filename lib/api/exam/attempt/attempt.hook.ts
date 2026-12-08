@@ -45,6 +45,9 @@ export function useMyExamAttempt(examId?: string) {
     queryKey: ["my-exam-attempt", examId],
     queryFn: () => getMyExamAttempt(examId as string),
     enabled: Boolean(examId),
+    // Short on purpose: an old copy of a running attempt must not be shown
+    // as current when the exam is opened again much later.
+    gcTime: 1000 * 60 * 5,
     retry: false,
     refetchOnWindowFocus: false,
   });
@@ -100,6 +103,12 @@ export function useSubmitExamAttempt(examId?: string) {
         queryKey: ["exam-leaderboard", examId],
       });
 
+      // The correct options are only sent once the attempt is graded, and
+      // the report needs them, so the exam is fetched again.
+      await queryClient.invalidateQueries({
+        queryKey: ["public-batch-exam"],
+      });
+
       Toast.show({
         type: "success",
         text1: "Exam submitted",
@@ -107,11 +116,17 @@ export function useSubmitExamAttempt(examId?: string) {
       });
     },
 
-    onError: (error: any) => {
+    onError: async (error: any) => {
       Toast.show({
         type: "error",
         text1: "Submit failed",
         text2: error?.message || "Failed to submit exam.",
+      });
+
+      // The server may have closed the attempt already (time ran out). Fetch
+      // it again so the screen shows what the server has.
+      await queryClient.invalidateQueries({
+        queryKey: ["my-exam-attempt", examId],
       });
     },
   });

@@ -1,4 +1,9 @@
-import { apiFetch } from "../client";
+import {
+  ApiError,
+  apiFetch,
+  isNotFoundError,
+  isUnauthorizedError,
+} from "../client";
 import type {
   CategoriesResponse,
   Category,
@@ -8,20 +13,16 @@ import type {
 } from "./category.type";
 
 export async function getCategories(): Promise<Category[]> {
-  try {
-    const response = await apiFetch<CategoriesResponse>("/v1/categories", {
-      method: "GET",
-      auth: false,
-    });
+  const response = await apiFetch<CategoriesResponse>("/v1/categories", {
+    method: "GET",
+    auth: false,
+  });
 
-    if (response.status !== "success") {
-      return [];
-    }
-
-    return response.data?.categories ?? [];
-  } catch (error) {
-    return [];
+  if (response.status !== "success") {
+    throw new Error("Unable to load categories");
   }
+
+  return response.data?.categories ?? [];
 }
 
 export async function getSingleCategoryPublic(
@@ -37,12 +38,17 @@ export async function getSingleCategoryPublic(
     );
 
     if (response.status !== "success") {
-      return null;
+      throw new Error("Unable to load this category");
     }
 
     return response.data;
   } catch (error) {
-    return null;
+    // A failed request is not "no such category"; see course.api.ts.
+    if (isNotFoundError(error)) {
+      return null;
+    }
+
+    throw error;
   }
 }
 
@@ -62,12 +68,26 @@ export async function getPurchasedCategoryBatches(
     );
 
     if (response.status !== "success") {
-      return [];
+      throw new Error("Unable to check your purchased batches");
     }
 
     return response.data?.purchasedBatchIds ?? [];
   } catch (error) {
-    return [];
+    // Not signed in, or the server refused the request: nothing to mark.
+    if (
+      isUnauthorizedError(error) ||
+      (error instanceof ApiError &&
+        error.status >= 400 &&
+        error.status < 500 &&
+        error.status !== 408 &&
+        error.status !== 429)
+    ) {
+      return [];
+    }
+
+    // A timeout or server error fails the whole load. Returning [] here
+    // marked every batch as not purchased, and that was cached for a day.
+    throw error;
   }
 }
 

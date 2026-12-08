@@ -6,8 +6,9 @@ import Report from "./Report";
 import Ranking from "./Ranking";
 import { ScrollView } from "react-native";
 import type { Exam } from "../../../../lib/api/exam/exam.type";
-import { StickyNavigatorConfig } from "../../../../app/(tabs)/batches/details/[slug]/exams/[examId]";
+import { StickyNavigatorConfig } from "../../../../app/(detail)/batches/details/[slug]/exams/[examId]";
 import { useMyExamAttempt } from "@/lib/api/exam/attempt/attempt.hook";
+import { getAttemptDeadlineMs } from "@/utils/examTimer";
 
 const tabs = [
   { id: "exam", label: "Exam" },
@@ -18,15 +19,14 @@ const tabs = [
 type TabId = "exam" | "report" | "ranking";
 
 export type ExamAccessState =
-  | "can_give_exam"
-  | "already_gave_exam"
-  | "exam_unavailable";
+  "can_give_exam" | "already_gave_exam" | "exam_unavailable";
 
 type Props = {
   exam: Exam;
   scrollRef: React.RefObject<ScrollView | null>;
   scrollYRef: React.MutableRefObject<number>;
-  scrollY: number;
+  /** True once the page is scrolled past the banner. */
+  isPastHeader: boolean;
   onStickyConfigChange: (config: StickyNavigatorConfig | null) => void;
   onStickySelectChange: (handler: ((index: number) => void) | null) => void;
   onSubmitChange?: (handler: (() => void) | null) => void;
@@ -71,7 +71,7 @@ export default function ExamTabs({
   exam,
   scrollRef,
   scrollYRef,
-  scrollY,
+  isPastHeader,
   onStickyConfigChange,
   onStickySelectChange,
   onSubmitChange,
@@ -91,6 +91,15 @@ export default function ExamTabs({
       attemptStatus,
     });
   }, [exam, myAttemptResponse?.data?.status]);
+
+  const deadlineMs = useMemo(
+    () =>
+      getAttemptDeadlineMs({
+        expiresAt: myAttemptResponse?.data?.expiresAt,
+        clockOffsetMs: myAttemptResponse?.clockOffsetMs,
+      }),
+    [myAttemptResponse?.data?.expiresAt, myAttemptResponse?.clockOffsetMs],
+  );
 
   const handleTabChange = useCallback(
     (tabId: string) => {
@@ -123,9 +132,10 @@ export default function ExamTabs({
             exam={exam}
             state={examState}
             attempt={myAttemptResponse?.data ?? null}
+            deadlineMs={deadlineMs}
             scrollRef={scrollRef}
             scrollYRef={scrollYRef}
-            scrollY={scrollY}
+            isPastHeader={isPastHeader}
             onStickyConfigChange={onStickyConfigChange}
             onStickySelectChange={onStickySelectChange}
             onSubmitChange={onSubmitChange}
@@ -138,7 +148,7 @@ export default function ExamTabs({
             state={examState}
             scrollRef={scrollRef}
             scrollYRef={scrollYRef}
-            scrollY={scrollY}
+            isPastHeader={isPastHeader}
             onStickyConfigChange={onStickyConfigChange}
             onStickySelectChange={onStickySelectChange}
             onSubmitChange={onSubmitChange}

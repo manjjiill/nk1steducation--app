@@ -20,9 +20,6 @@ const ReportSummary: React.FC<Props> = ({
   activeFilter,
   onSelectFilter,
 }) => {
-
-  
-
   return (
     <View className="flex-row flex-wrap gap-4">
       <SummaryCard

@@ -3,14 +3,26 @@ export type ComboOfferType = "batch" | "course";
 export type ComboOfferStatus = "draft" | "active" | "inactive";
 
 export interface ComboSelectableItem {
+  _id?: string;
   id: string;
   slug: string;
 
   title: string;
   subtitle?: string;
+  description?: string;
 
   image?: string;
-  price: number;
+  thumbnail?: string;
+
+  /**
+   * Combo endpoints may return either their compact `price` shape or the
+   * populated Batch pricing fields. Supporting both keeps the card aligned
+   * with the normal BatchCard.
+   */
+  price?: number;
+  originalPrice?: number;
+  actualPrice?: number;
+  offerPrice?: number;
 }
 
 export type ComboOffer = {

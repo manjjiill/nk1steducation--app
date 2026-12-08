@@ -1,13 +1,7 @@
 import React, { useEffect, useMemo, useState } from "react";
 
-import {
-  Keyboard,
-  Linking,
-  Platform,
-  Pressable,
-  Text,
-  View,
-} from "react-native";
+import TermsModal from "@/components/Checkout/TermsModal";
+import { Keyboard, Platform, Pressable, Text, View } from "react-native";
 
 import { Ionicons } from "@expo/vector-icons";
 
@@ -37,6 +31,14 @@ import {
 import type { PaymentFormData } from "@/lib/api/purchase/purchase.type";
 
 import { showErrorToast } from "@/utils/showErrorToast";
+import {
+  ESEWA_INSTRUMENT_CODE,
+  startEsewaPayment,
+  type EsewaEpayPaymentData,
+} from "@/lib/payment/esewa";
+import EsewaEpayModal from "@/components/Payment/EsewaEpayModal";
+import { useEsewaReturnOnForeground } from "@/lib/payment/useEsewaReturn";
+import { useEsewaDiscount } from "@/lib/payment/useEsewaDiscount";
 
 type ComboCheckoutContentProps = {
   comboId: string;
@@ -67,7 +69,15 @@ export default function ComboCheckoutContent({
     refetchInstruments,
   } = usePaymentInstruments();
 
-  const { createPurchase, isCreatingPurchase } = useCreatePurchase();
+  const { createPurchase, isCreatingPurchase: isCreatingNpsPurchase } =
+    useCreatePurchase();
+
+  const [isStartingEsewa, setIsStartingEsewa] = useState(false);
+
+  const isCreatingPurchase = isCreatingNpsPurchase || isStartingEsewa;
+
+  // Confirm an eSewa payment when the student switches back to the app.
+  useEsewaReturnOnForeground();
 
   const [isKeyboardVisible, setIsKeyboardVisible] = useState(false);
 
@@ -76,8 +86,13 @@ export default function ComboCheckoutContent({
 
   const [acceptedTerms, setAcceptedTerms] = useState(false);
 
+  const [showTerms, setShowTerms] = useState(false);
+
   const [paymentFormData, setPaymentFormData] =
     useState<PaymentFormData | null>(null);
+
+  // eSewa's web checkout, shown in the app when its app flow is off.
+  const [esewaEpay, setEsewaEpay] = useState<EsewaEpayPaymentData | null>(null);
 
   useEffect(() => {
     const showEvent =
@@ -117,6 +132,12 @@ export default function ComboCheckoutContent({
   const displayedTotal = price;
 
   const isFreeCombo = displayedTotal <= 0;
+
+  // Rs. 100 (or the current offer) off when paying with eSewa.
+  const { esewaDiscount, finalTotal } = useEsewaDiscount(
+    paymentSelection,
+    displayedTotal,
+  );
 
   const savings = hasDiscount ? Math.max(originalPrice - displayedTotal, 0) : 0;
 
@@ -162,6 +183,39 @@ export default function ComboCheckoutContent({
     }
 
     Keyboard.dismiss();
+
+    /*
+     * Direct eSewa: the backend books the payment and the eSewa app opens.
+     * The return is handled by app/payment/esewa.tsx.
+     */
+    if (paymentSelection?.instrument === ESEWA_INSTRUMENT_CODE) {
+      setIsStartingEsewa(true);
+
+      try {
+        const result = await startEsewaPayment({
+          productType: "COMBO",
+          product: comboId,
+        });
+
+        if (result.kind === "epay") {
+          setEsewaEpay(result.paymentData);
+        } else if (result.kind === "enrolled") {
+          Toast.show({
+            type: "success",
+            text1: "Enrollment successful",
+            text2: "This has been added to your account.",
+          });
+
+          router.replace("/profile/batches" as never);
+        }
+      } catch (error) {
+        showErrorToast(error, "Unable to start eSewa payment");
+      } finally {
+        setIsStartingEsewa(false);
+      }
+
+      return;
+    }
 
     try {
       /**
@@ -250,13 +304,14 @@ export default function ComboCheckoutContent({
             COMBO PLAN
         ========================== */}
 
-        <CheckoutPlanCard title={title} total={displayedTotal} />
+        <CheckoutPlanCard title={title} total={finalTotal} />
 
         {/* =========================
             ORDER SUMMARY
         ========================== */}
 
         <OrderSummaryCard
+          esewaDiscount={esewaDiscount}
           title={title}
           courseName={`${itemCount} ${itemCount === 1 ? "Batch" : "Batches"}`}
           actualPrice={originalPrice}
@@ -287,46 +342,6 @@ export default function ComboCheckoutContent({
         {/* =========================
             TERMS
         ========================== */}
-
-        <Pressable
-          accessibilityRole="checkbox"
-          accessibilityState={{
-            checked: acceptedTerms,
-          }}
-          onPress={() => {
-            setAcceptedTerms((current) => !current);
-          }}
-          className="mb-6 mt-1 flex-row items-center gap-3 px-1"
-        >
-          <View
-            className={`h-6 w-6 shrink-0 items-center justify-center rounded-md border ${
-              acceptedTerms
-                ? "border-light-primary bg-light-primary"
-                : "border-black/20 bg-white"
-            }`}
-          >
-            {acceptedTerms ? (
-              <Ionicons name="checkmark" size={17} color="#ffffff" />
-            ) : null}
-          </View>
-
-          <Text className="flex-1 font-saansMedium text-sm leading-5 text-black/45">
-            I accept the{" "}
-            <Text
-              onPress={(event) => {
-                event.stopPropagation();
-
-                void Linking.openURL(
-                  "https://www.nk1steducation.com/terms-and-conditions",
-                );
-              }}
-              className="font-saansBold text-light-primary underline"
-            >
-              Terms & Conditions
-            </Text>{" "}
-            of NK 1st Education.
-          </Text>
-        </Pressable>
       </KeyboardAwareScrollView>
 
       {/* =========================
@@ -335,11 +350,58 @@ export default function ComboCheckoutContent({
 
       {!isKeyboardVisible ? (
         <View
-          className="border-t border-light-primary/25 bg-white px-5 pt-6"
+          className="border-t border-light-primary/25 bg-white px-5 pt-4"
           style={{
             paddingBottom: Math.max(bottomInset, 16),
           }}
         >
+          <Pressable
+            accessibilityRole="checkbox"
+            accessibilityState={{
+              checked: acceptedTerms,
+            }}
+            onPress={() => {
+              setAcceptedTerms((current) => !current);
+            }}
+            className="mb-4 flex-row items-center gap-3 px-1"
+          >
+            <View
+              className={`h-6 w-6 shrink-0 items-center justify-center rounded-md border ${
+                acceptedTerms
+                  ? "border-light-primary bg-light-primary"
+                  : "border-black/20 bg-white"
+              }`}
+            >
+              {acceptedTerms ? (
+                <Ionicons name="checkmark" size={17} color="#ffffff" />
+              ) : null}
+            </View>
+
+            <Text className="flex-1 font-saansMedium text-sm leading-5 text-black/45">
+              I accept the{" "}
+              <Text
+                onPress={(event) => {
+                  event.stopPropagation();
+
+                  setShowTerms(true);
+                }}
+                className="font-saansBold text-light-primary underline"
+              >
+                Terms & Conditions
+              </Text>{" "}
+              of NK 1st Education.
+            </Text>
+          </Pressable>
+
+          <TermsModal
+            visible={showTerms}
+            onClose={() => setShowTerms(false)}
+            onAgree={() => {
+              setAcceptedTerms(true);
+              setShowTerms(false);
+            }}
+          />
+
           <View className="w-full items-center">
             <Button
               variant="blockPrimary"
@@ -351,12 +413,14 @@ export default function ComboCheckoutContent({
                     : "Preparing Payment..."
                   : isFreeCombo
                     ? "Enroll Combo for Free"
-                    : `Confirm Payment • रु ${displayedTotal.toLocaleString()}`
+                    : paymentSelection?.instrument === ESEWA_INSTRUMENT_CODE
+                      ? "Continue to eSewa"
+                      : `Confirm Payment • रु ${finalTotal.toLocaleString()}`
               }
               disabled={!canContinue}
               onPress={handlePayment}
               className={`w-[85%] ${!canContinue ? "opacity-40" : ""}`}
-              textClassName="uppercase !font-saansMedium !tracking-tight text-sm"
+              textClassName="uppercase !font-saansBold text-sm"
             />
           </View>
         </View>
@@ -365,6 +429,11 @@ export default function ComboCheckoutContent({
       {/* =========================
           SAME NPS GATEWAY
       ========================== */}
+
+      <EsewaEpayModal
+        paymentData={esewaEpay}
+        onClose={() => setEsewaEpay(null)}
+      />
 
       <PaymentGatewayModal
         visible={paymentFormData !== null}

@@ -34,8 +34,10 @@ export type DiscussionReply = {
   author: DiscussionUser;
   parentReply?: string | null;
   content: string;
+  imageUrl: string | null;
   upvoteCount: number;
   childReplyCount: number;
+  replies?: DiscussionReply[];
   createdAt: string;
   updatedAt: string;
   isUpvoted?: boolean;
@@ -114,6 +116,7 @@ export type UpdateDiscussionPostInput = {
 export type CreateDiscussionReplyInput = {
   content: string;
   parentReply?: string | null;
+  discussionImage?: DiscussionImageInput | null;
 };
 
 export type RestrictDiscussionUserInput = {
@@ -121,6 +124,12 @@ export type RestrictDiscussionUserInput = {
   expiresAt?: string;
 };
 
+/**
+ * A new `discussionImage` replaces the current image. `removeImage` only
+ * applies when no new image is sent.
+ */
 export type UpdateDiscussionReplyInput = {
   content: string;
+  discussionImage?: DiscussionImageInput | null;
+  removeImage?: boolean;
 };

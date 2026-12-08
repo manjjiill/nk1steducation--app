@@ -1,4 +1,4 @@
-import { Image, Pressable, View } from "react-native";
+import { Pressable, View } from "react-native";
 
 import { router } from "expo-router";
 import { Ionicons } from "@expo/vector-icons";
@@ -8,6 +8,7 @@ import { H2, P } from "../ui/Typography";
 import { useScrollSafePress } from "@/hooks/useScrollSafePress";
 
 import type { Category } from "../../lib/api/category/category.type";
+import RemoteImage from "../ui/RemoteImage";
 
 type CategoryCardProps = {
   category: Category;
@@ -125,12 +126,13 @@ export function CategoryCard({ category }: CategoryCardProps) {
 
       <View className="absolute right-6 top-1/2 z-10 mt-4 -translate-y-1/2">
         {category.icon ? (
-          <Image
+          <RemoteImage
             source={{
               uri: category.icon,
             }}
             className="h-20 w-20"
             resizeMode="contain"
+            resizeMethod="resize"
           />
         ) : null}
       </View>

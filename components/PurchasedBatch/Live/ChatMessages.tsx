@@ -1,6 +1,7 @@
 import React, { useRef } from "react";
-import { View, Text, ScrollView, Image } from "react-native";
+import { View, Text, ScrollView } from "react-native";
 import { currentUser } from "./chatData";
+import RemoteImage from "../../ui/RemoteImage";
 
 const bubbleColors = [
   "bg-blue-500/10",
@@ -43,7 +44,7 @@ const ChatMessages = ({ messages }: any) => {
               {!isMe && (
                 <View className="w-10 h-10 mt-[1rem] rounded-full bg-light-primary/20 mr-2 items-center justify-center overflow-hidden">
                   {msg.sender.photo ? (
-                    <Image
+                    <RemoteImage
                       source={{ uri: msg.sender.photo }}
                       className="w-full h-full"
                     />
@@ -78,7 +79,9 @@ const ChatMessages = ({ messages }: any) => {
                 </View>
 
                 {isMe && (
-                  <Text className="text-[11px] text-black/80 mt-1 tracking-tight font-saansMedium">Sent</Text>
+                  <Text className="text-[11px] text-black/80 mt-1 tracking-tight font-saansMedium">
+                    Sent
+                  </Text>
                 )}
               </View>
             </View>

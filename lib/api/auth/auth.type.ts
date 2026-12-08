@@ -13,6 +13,15 @@ export interface User {
   photo?: string;
   isActive: boolean;
   purchasedBatches?: string[];
+  /** The last book delivery address, to fill in the next book checkout. */
+  savedDelivery?: {
+    name?: string;
+    phone?: string;
+    address?: string;
+    city?: string;
+    note?: string;
+    location?: { lat: number; lng: number };
+  } | null;
   createdAt: string;
   updatedAt: string;
 }

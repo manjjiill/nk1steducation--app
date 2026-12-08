@@ -301,7 +301,12 @@ export function useCreateDiscussionReply(batchId?: string, postId?: string) {
     mutationFn: (input: CreateDiscussionReplyInput) =>
       createDiscussionReply(batchId as string, postId as string, input),
 
-    onSuccess: () => {
+    /*
+     * onSettled, not onSuccess: an image upload can be created on the server
+     * and still fail on the way back (timeout, aborted response). Refreshing
+     * either way keeps the list from hiding a reply that already exists.
+     */
+    onSettled: () => {
       if (!batchId || !postId) return;
 
       queryClient.invalidateQueries({
@@ -472,7 +477,9 @@ export function useUpdateDiscussionReply(batchId?: string, postId?: string) {
       input: UpdateDiscussionReplyInput;
     }) => updateDiscussionReply(batchId as string, replyId, input),
 
-    onSuccess: () => {
+    // See useCreateDiscussionReply: image uploads can succeed server side even
+    // when the client sees a failure.
+    onSettled: () => {
       if (!batchId || !postId) return;
 
       queryClient.invalidateQueries({

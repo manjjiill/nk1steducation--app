@@ -1,4 +1,5 @@
 import type { Note } from "../note/note.type";
+import type { BatchBookOffer } from "../book/book.type";
 
 export type BatchLectureMode = "RECORDED" | "LIVE";
 
@@ -9,13 +10,18 @@ export type BatchCourse = {
   name: string;
   slug: string;
   title?: string;
+  /** Filled in when the batch is fetched with `populate=course.category`. */
+  category?: string | { _id: string; name: string; slug?: string } | null;
 };
 
 export interface LiveClass {
   _id: string;
   title: string;
-  youtubeUrl: string;
+  /** Legacy; live classes no longer carry a YouTube link. */
+  youtubeUrl?: string;
   startTime: string;
+  /** Minutes. */
+  duration?: number;
   isLive: boolean;
 }
 
@@ -140,9 +146,6 @@ export type Batch = {
 
   course: string | BatchCourse;
 
-  startDate: string;
-  endDate: string;
-
   lectureMode: BatchLectureMode;
 
   description: string;
@@ -159,7 +162,12 @@ export type Batch = {
 
   whatsappGroupLink?: string;
 
-  createdAt: string;
+  enrolledStudents?: number | null;
+
+  /** The printed book sold with this batch, when there is one. */
+  bookOffer?: BatchBookOffer | null;
+
+  createdAt?: string;
   updatedAt: string;
 
   isPurchased?: boolean;
@@ -196,7 +204,11 @@ export interface BatchContent {
 }
 
 export type BatchContentResponse = {
-  success: boolean;
+  success?: boolean;
 
-  data: BatchContent;
+  status?: "success" | "fail";
+
+  message?: string;
+
+  data?: BatchContent;
 };

@@ -8,7 +8,10 @@ export type ZoomLiveClassJoinData = {
   signature: string;
   startTime: string;
   title: string;
+  /** The student's personal registrant token; empty without registration. */
   tk?: string;
+  joinUrl?: string;
+  requiresRegistration?: boolean;
   userEmail?: string;
   userName: string;
 };

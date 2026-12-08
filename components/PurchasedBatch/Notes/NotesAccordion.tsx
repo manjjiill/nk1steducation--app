@@ -39,13 +39,22 @@ const NotesAccordion: React.FC<Props> = ({
 
   const hasMoreNotes = notes.length > 3;
 
-  const openPdf = (note: Note, fetchedPdfUrl: string) => {
+  const openPdf = (
+    note: Note,
+    fetchedPdfUrl: string,
+    isOffline = false,
+    offlineStream = false,
+  ) => {
     router.push({
       pathname: "/pdf-viewer",
 
       params: {
         title: note.title,
+        noteId: note._id,
         pdfUrl: fetchedPdfUrl,
+        // A saved copy opened from the phone; the viewer removes it after.
+        ...(isOffline ? { isOffline: "true" } : {}),
+        ...(offlineStream ? { offlineStream: "true" } : {}),
       },
     });
   };

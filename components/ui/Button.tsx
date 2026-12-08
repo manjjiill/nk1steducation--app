@@ -68,7 +68,16 @@ export function Button({
         <ActivityIndicator color="#fff" />
       ) : (
         <P className={`text-base ${textVariants[variant]} ${textClassName}`}>
-          {title}
+          {
+            /*
+             * Upper-cased here rather than only styled: Android measures the
+             * text before the uppercase style, so the wider capitals got cut
+             * off ("CONTINUE TO" instead of "CONTINUE TO ESEWA").
+             */
+            typeof title === "string" && /\buppercase\b/.test(textClassName)
+              ? title.toUpperCase()
+              : title
+          }
         </P>
       )}
     </Pressable>

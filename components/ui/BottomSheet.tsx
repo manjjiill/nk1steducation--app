@@ -1,4 +1,4 @@
-import React, { ReactNode, useEffect, useRef } from "react";
+import React, { ReactNode, useCallback, useEffect, useRef } from "react";
 import {
   Animated,
   Dimensions,
@@ -17,6 +17,7 @@ type BottomSheetProps = {
   children: ReactNode;
   heightPercent?: number;
   showCloseButton?: boolean;
+  closeDisabled?: boolean;
 };
 
 const BottomSheet: React.FC<BottomSheetProps> = ({
@@ -25,34 +26,88 @@ const BottomSheet: React.FC<BottomSheetProps> = ({
   children,
   heightPercent = 92,
   showCloseButton = true,
+  closeDisabled = false,
 }) => {
   const translateY = useRef(new Animated.Value(height)).current;
+  const closeDisabledRef = useRef(closeDisabled);
+  const onCloseRef = useRef(onClose);
+  const isClosingRef = useRef(false);
 
-  const closeSheet = () => {
+  closeDisabledRef.current = closeDisabled;
+  onCloseRef.current = onClose;
+
+  const openSheet = useCallback(() => {
+    isClosingRef.current = false;
+    translateY.stopAnimation();
+    translateY.setValue(height);
+
+    Animated.spring(translateY, {
+      toValue: 0,
+      useNativeDriver: true,
+      damping: 18,
+      stiffness: 120,
+    }).start();
+  }, [translateY]);
+
+  const restoreSheet = useCallback(() => {
+    Animated.spring(translateY, {
+      toValue: 0,
+      useNativeDriver: true,
+      damping: 20,
+      stiffness: 180,
+    }).start();
+  }, [translateY]);
+
+  const closeSheet = useCallback(() => {
+    if (closeDisabledRef.current || isClosingRef.current) {
+      return;
+    }
+
+    isClosingRef.current = true;
+
     Animated.timing(translateY, {
       toValue: height,
-      duration: 240,
+      duration: 220,
       useNativeDriver: true,
-    }).start(onClose);
-  };
+    }).start(({ finished }) => {
+      if (finished) {
+        onCloseRef.current();
+        return;
+      }
+
+      isClosingRef.current = false;
+    });
+  }, [translateY]);
 
   useEffect(() => {
     if (visible) {
-      translateY.setValue(height);
-
-      Animated.spring(translateY, {
-        toValue: 0,
-        useNativeDriver: true,
-        damping: 18,
-        stiffness: 120,
-      }).start();
+      openSheet();
     }
-  }, [visible, translateY]);
+  }, [openSheet, visible]);
+
+  const closeSheetRef = useRef(closeSheet);
+  const restoreSheetRef = useRef(restoreSheet);
+
+  closeSheetRef.current = closeSheet;
+  restoreSheetRef.current = restoreSheet;
 
   const panResponder = useRef(
     PanResponder.create({
+      // Claim touches that begin on the handle so ScrollViews inside the sheet
+      // cannot steal the dismissal gesture on either Android or iOS.
+      onStartShouldSetPanResponder: () => !closeDisabledRef.current,
+      onStartShouldSetPanResponderCapture: () => !closeDisabledRef.current,
+
       onMoveShouldSetPanResponder: (_, gestureState) => {
-        return gestureState.dy > 8;
+        return (
+          !closeDisabledRef.current &&
+          gestureState.dy > 4 &&
+          Math.abs(gestureState.dy) > Math.abs(gestureState.dx)
+        );
+      },
+
+      onPanResponderGrant: () => {
+        translateY.stopAnimation();
       },
 
       onPanResponderMove: (_, gestureState) => {
@@ -62,15 +117,21 @@ const BottomSheet: React.FC<BottomSheetProps> = ({
       },
 
       onPanResponderRelease: (_, gestureState) => {
-        if (gestureState.dy > 120 || gestureState.vy > 1.2) {
-          closeSheet();
+        const draggedFarEnough = gestureState.dy > 72;
+        const flickedDown = gestureState.dy > 16 && gestureState.vy > 0.65;
+
+        if (draggedFarEnough || flickedDown) {
+          closeSheetRef.current();
         } else {
-          Animated.spring(translateY, {
-            toValue: 0,
-            useNativeDriver: true,
-          }).start();
+          restoreSheetRef.current();
         }
       },
+
+      onPanResponderTerminate: () => {
+        restoreSheetRef.current();
+      },
+
+      onPanResponderTerminationRequest: () => false,
     }),
   ).current;
 
@@ -91,15 +152,21 @@ const BottomSheet: React.FC<BottomSheetProps> = ({
         >
           <View
             {...panResponder.panHandlers}
-            className="items-center pt-4 pb-3"
+            accessible
+            accessibilityLabel="Drag down to close"
+            className="h-12 items-center justify-start pt-4"
           >
             <View className="h-1.5 w-14 rounded-full bg-gray-300" />
           </View>
 
           {showCloseButton && (
             <Pressable
+              disabled={closeDisabled}
+              accessibilityState={{ disabled: closeDisabled }}
               onPress={closeSheet}
-              className="absolute right-5 top-5 z-10 h-9 w-9 items-center justify-center rounded-full bg-gray-100"
+              className={`absolute right-5 top-5 z-10 h-9 w-9 items-center justify-center rounded-full bg-gray-100 ${
+                closeDisabled ? "opacity-50" : "opacity-100"
+              }`}
             >
               <Text className="text-xl text-black">×</Text>
             </Pressable>

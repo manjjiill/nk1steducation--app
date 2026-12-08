@@ -37,7 +37,7 @@ export default function ResetPassword() {
     <Screen scroll className="px-6 py-10">
       <View className="items-center">
         <Image
-          source={require("../../assets/images/logo.png")}
+          source={require("../../assets/images/logo.webp")}
           className="mb-5 h-20 w-20"
           resizeMode="contain"
         />

@@ -48,5 +48,6 @@ yarn-error.*
 
 # Android production signing credentials
 credentials.json
+google-services.json
 credentials/
-android/app/upload-keystore.jks
+android/app/upload-keystore.jkscredentials/

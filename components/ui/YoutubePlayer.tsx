@@ -1,5 +1,13 @@
-import React, { useEffect, useState } from "react";
-import { Linking, Pressable, Text, View } from "react-native";
+import React, { useEffect, useRef, useState } from "react";
+import {
+  ActivityIndicator,
+  Alert,
+  Linking,
+  Pressable,
+  Text,
+  View,
+} from "react-native";
+import AsyncStorage from "@react-native-async-storage/async-storage";
 import { WebView } from "react-native-webview";
 import { MaterialIcons } from "@expo/vector-icons";
 
@@ -10,6 +18,19 @@ type Props = {
   autoPlay?: boolean;
   muted?: boolean;
 };
+
+/** Where the position reached in a video is remembered. */
+function positionKey(videoId: string) {
+  return `video-position:${videoId}`;
+}
+
+/** If the player has not started by then, offer a retry instead of a black box. */
+const PLAYER_READY_TIMEOUT_MS = 25000;
+
+type PlayerMessage =
+  | { type: "ready" }
+  | { type: "error" }
+  | { type: "time"; time: number; duration: number };
 
 export default function YoutubePlayer({
   videoId,
@@ -22,6 +43,99 @@ export default function YoutubePlayer({
   const youtubeUrl = `https://www.youtube.com/watch?v=${videoId}`;
 
   const [youtubeTitle, setYoutubeTitle] = useState(title ?? "");
+
+  /*
+   * The second the video was left at. `null` until it has been read, because
+   * the player page is built with it and must not be built twice.
+   */
+  const [startAt, setStartAt] = useState<number | null>(null);
+  const [playerState, setPlayerState] = useState<"loading" | "ready" | "error">(
+    "loading",
+  );
+  // Increased by "Try again" to load the player from scratch.
+  const [reloadCount, setReloadCount] = useState(0);
+
+  const lastSavedTimeRef = useRef(0);
+
+  useEffect(() => {
+    let isActive = true;
+
+    setStartAt(null);
+
+    AsyncStorage.getItem(positionKey(videoId))
+      .then((saved) => {
+        const seconds = Number(saved);
+
+        if (isActive) {
+          setStartAt(Number.isFinite(seconds) && seconds > 5 ? seconds : 0);
+        }
+      })
+      .catch(() => {
+        if (isActive) setStartAt(0);
+      });
+
+    return () => {
+      isActive = false;
+    };
+  }, [videoId, reloadCount]);
+
+  useEffect(() => {
+    if (playerState !== "loading" || startAt === null) return;
+
+    const timeout = setTimeout(
+      () => setPlayerState("error"),
+      PLAYER_READY_TIMEOUT_MS,
+    );
+
+    return () => clearTimeout(timeout);
+  }, [playerState, startAt, reloadCount]);
+
+  const handlePlayerMessage = (raw: string) => {
+    let message: PlayerMessage;
+
+    try {
+      message = JSON.parse(raw) as PlayerMessage;
+    } catch {
+      return;
+    }
+
+    if (message.type === "ready") {
+      setPlayerState("ready");
+      return;
+    }
+
+    if (message.type === "error") {
+      setPlayerState("error");
+      return;
+    }
+
+    if (message.type !== "time") return;
+
+    const { time, duration } = message;
+
+    if (!Number.isFinite(time) || !Number.isFinite(duration) || duration <= 0) {
+      return;
+    }
+
+    // Finished (or nearly): next time it starts from the beginning.
+    if (duration - time < 15) {
+      lastSavedTimeRef.current = 0;
+      AsyncStorage.removeItem(positionKey(videoId)).catch(() => {});
+      return;
+    }
+
+    if (Math.abs(time - lastSavedTimeRef.current) < 5) return;
+
+    lastSavedTimeRef.current = time;
+    AsyncStorage.setItem(positionKey(videoId), String(Math.floor(time))).catch(
+      () => {},
+    );
+  };
+
+  const retry = () => {
+    setPlayerState("loading");
+    setReloadCount((count) => count + 1);
+  };
 
   useEffect(() => {
     setYoutubeTitle(title ?? "");
@@ -57,16 +171,17 @@ export default function YoutubePlayer({
     const appUrl = `youtube://www.youtube.com/watch?v=${videoId}`;
 
     try {
-      const canOpenApp = await Linking.canOpenURL(appUrl);
-
-      if (canOpenApp) {
-        await Linking.openURL(appUrl);
-        return;
+      await Linking.openURL(appUrl);
+    } catch {
+      try {
+        await Linking.openURL(youtubeUrl);
+      } catch (error) {
+        console.warn("Unable to open YouTube:", error);
+        Alert.alert(
+          "Unable to open YouTube",
+          "Please try again to open this video.",
+        );
       }
-
-      await Linking.openURL(youtubeUrl);
-    } catch (error) {
-      console.warn("Unable to open YouTube:", error);
     }
   };
 
@@ -175,10 +290,26 @@ export default function YoutubePlayer({
           ></div>
         </div>
 
-        <script src="https://cdn.plyr.io/3.7.8/plyr.polyfilled.js"></script>
+        <script>
+          function tellApp(message) {
+            if (window.ReactNativeWebView) {
+              window.ReactNativeWebView.postMessage(JSON.stringify(message));
+            }
+          }
+        </script>
+
+        <script
+          src="https://cdn.plyr.io/3.7.8/plyr.polyfilled.js"
+          onerror="tellApp({ type: 'error' })"
+        ></script>
 
         <script>
           document.addEventListener("DOMContentLoaded", function () {
+            if (typeof Plyr === "undefined") {
+              tellApp({ type: "error" });
+              return;
+            }
+
             window.player = new Plyr("#player", {
               autoplay: ${autoPlay ? "true" : "false"},
               muted: ${muted ? "true" : "false"},
@@ -191,8 +322,15 @@ export default function YoutubePlayer({
                 "current-time",
                 "mute",
                 "volume",
+                "settings",
                 "fullscreen"
               ],
+
+              settings: ["speed"],
+              speed: {
+                selected: 1,
+                options: [0.75, 1, 1.25, 1.5, 1.75, 2]
+              },
 
               youtube: {
                 noCookie: false,
@@ -329,7 +467,35 @@ export default function YoutubePlayer({
               );
             }
 
+            var resumeAt = ${Math.floor(startAt ?? 0)};
+            var hasResumed = resumeAt <= 0;
+
+            // YouTube only accepts a seek once playback has begun.
+            window.player.on("playing", function () {
+              if (hasResumed) return;
+
+              hasResumed = true;
+              window.player.currentTime = resumeAt;
+            });
+
+            // Report the position so the app can remember it.
+            window.player.on("timeupdate", function () {
+              if (!hasResumed) return;
+
+              tellApp({
+                type: "time",
+                time: window.player.currentTime,
+                duration: window.player.duration
+              });
+            });
+
+            window.player.on("error", function () {
+              tellApp({ type: "error" });
+            });
+
             window.player.on("ready", function () {
+              tellApp({ type: "ready" });
+
               window.player.muted =
                 ${muted ? "true" : "false"};
 
@@ -369,7 +535,12 @@ export default function YoutubePlayer({
           backgroundColor: "#000",
         }}
       >
+        {startAt !== null && playerState !== "error" ? (
         <WebView
+          // A new key after "Try again" loads the player from scratch.
+          key={reloadCount}
+          onMessage={(event) => handlePlayerMessage(event.nativeEvent.data)}
+          onError={() => setPlayerState("error")}
           source={{
             html,
             baseUrl: origin,
@@ -386,6 +557,41 @@ export default function YoutubePlayer({
             backgroundColor: "#000",
           }}
         />
+        ) : null}
+
+        {playerState === "loading" ? (
+          <View
+            pointerEvents="none"
+            className="absolute inset-0 items-center justify-center bg-black"
+          >
+            <ActivityIndicator color="#fff" />
+
+            <Text className="mt-3 text-sm font-saansMedium text-white/80">
+              Loading video...
+            </Text>
+          </View>
+        ) : null}
+
+        {playerState === "error" ? (
+          <View className="absolute inset-0 items-center justify-center bg-black px-6">
+            <MaterialIcons name="wifi-off" size={32} color="#fff" />
+
+            <Text className="mt-3 text-center text-sm font-saansMedium text-white">
+              The video could not be loaded. Check your internet connection.
+            </Text>
+
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="Try again"
+              onPress={retry}
+              className="mt-4 rounded-full bg-white px-5 py-2.5 active:opacity-75"
+            >
+              <Text className="font-saansSemiBold text-sm text-black">
+                Try again
+              </Text>
+            </Pressable>
+          </View>
+        ) : null}
       </View>
 
       <View className="mt-4 rounded-2xl border border-black/[.06] bg-white px-4 py-4">

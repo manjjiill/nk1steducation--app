@@ -142,22 +142,40 @@ export function useBatchContent(batchSlug?: string, tab?: BatchContentTab) {
     data: batchContent,
     isLoading,
     isFetching,
+    isRefetching,
     error,
     refetch,
   } = useQuery({
     queryKey: ["batch-content", batchSlug, tab],
+    /*
+     * Do not consume React Query's automatic unmount signal here. Notes and
+     * recorded-video payloads are small, reusable reads. Letting an in-flight
+     * request finish means navigating away and immediately returning can use
+     * the successful response from the shared cache instead of starting over.
+     */
     queryFn: () => getBatchContent(batchSlug as string, tab),
     enabled: Boolean(batchSlug),
     staleTime: 1000 * 60 * 10,
-    gcTime: 1000 * 60 * 60,
+    gcTime: 1000 * 60 * 60 * 6,
+    // apiFetch already retries safe GET requests once.
     retry: false,
+    /*
+     * A remount displays the last successful payload at once. If that is
+     * older than `staleTime`, or was restored from the phone at launch, it is
+     * also refreshed in the background, so saved content cannot stay out of
+     * date until the student pulls to refresh.
+     */
+    refetchOnMount: true,
+    refetchOnReconnect: "always",
     refetchOnWindowFocus: false,
+    networkMode: "offlineFirst",
   });
 
   return {
     batchContent,
     isLoadingBatchContent: isLoading,
     isFetchingBatchContent: isFetching,
+    isRefetchingBatchContent: isRefetching,
     errorBatchContent: error,
     refetchBatchContent: refetch,
   };

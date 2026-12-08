@@ -1,5 +1,5 @@
-import React, { useRef, useState } from "react";
-import { View } from "react-native";
+import React, { useRef, useState, type RefObject } from "react";
+import { Platform, View } from "react-native";
 import {
   Controller,
   type Control,
@@ -19,6 +19,9 @@ type RichTextEditorProps<T extends FieldValues> = {
   label?: string;
   placeholder?: string;
   className?: string;
+  onFocus?: () => void;
+  editorRef?: RefObject<RichEditor | null>;
+  editorContainerRef?: RefObject<View | null>;
 };
 
 export function RichTextEditor<T extends FieldValues>({
@@ -27,8 +30,12 @@ export function RichTextEditor<T extends FieldValues>({
   label,
   placeholder = "Write something...",
   className = "",
+  onFocus,
+  editorRef,
+  editorContainerRef,
 }: RichTextEditorProps<T>) {
-  const richText = useRef<RichEditor>(null);
+  const internalEditorRef = useRef<RichEditor>(null);
+  const richText = editorRef ?? internalEditorRef;
   const [focused, setFocused] = useState(false);
 
   return (
@@ -39,7 +46,7 @@ export function RichTextEditor<T extends FieldValues>({
         field: { value, onChange, onBlur },
         fieldState: { error },
       }) => (
-        <View className="gap-1">
+        <View ref={editorContainerRef} collapsable={false} className="gap-1">
           {label && <P className="font-saansMedium">{label}</P>}
 
           <View
@@ -74,9 +81,13 @@ export function RichTextEditor<T extends FieldValues>({
             <RichEditor
               ref={richText}
               initialContentHTML={value || ""}
+              nestedScrollEnabled={Platform.OS === "android"}
               placeholder={placeholder.replace(/\b\w/g, (c) => c.toUpperCase())}
               onChange={onChange}
-              onFocus={() => setFocused(true)}
+              onFocus={() => {
+                setFocused(true);
+                onFocus?.();
+              }}
               onBlur={() => {
                 setFocused(false);
                 onBlur();

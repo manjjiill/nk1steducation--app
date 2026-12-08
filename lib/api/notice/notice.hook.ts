@@ -1,5 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
-import { getBatchNotices } from "./notice.api";
+import { getBatchNotice, getBatchNotices } from "./notice.api";
 
 export const noticeKeys = {
   all: ["notices"] as const,
@@ -8,7 +8,18 @@ export const noticeKeys = {
 
   list: (batchId: string, page?: number, limit?: number) =>
     [...noticeKeys.lists(), batchId, page ?? 1, limit ?? 20] as const,
+
+  detail: (batchId: string, noticeId: string) =>
+    [...noticeKeys.all, "detail", batchId, noticeId] as const,
 };
+
+export function useBatchNotice(batchId?: string, noticeId?: string) {
+  return useQuery({
+    queryKey: noticeKeys.detail(batchId || "", noticeId || ""),
+    queryFn: () => getBatchNotice(batchId as string, noticeId as string),
+    enabled: Boolean(batchId && noticeId),
+  });
+}
 
 export function useBatchNotices(
   batchId?: string,

@@ -20,6 +20,7 @@ import type {
   UpdateProfileInput,
   User,
 } from "./auth.type";
+import { pushSessionGate } from "../../notifications/sessionGate";
 
 type UseAuthOptions = {
   enabled?: boolean;
@@ -35,10 +36,13 @@ export function useAuth(options?: UseAuthOptions) {
     refetch: refetchUser,
   } = useQuery<User | null>({
     queryKey: ["currentUser"],
-    queryFn: getCurrentUser,
+    queryFn: ({ signal }) => getCurrentUser(signal),
     enabled: options?.enabled ?? true,
     retry: false,
-    refetchOnWindowFocus: false,
+    staleTime: 1000 * 60,
+    refetchOnMount: true,
+    refetchOnReconnect: "always",
+    refetchOnWindowFocus: true,
     networkMode: "offlineFirst",
   });
 
@@ -66,13 +70,20 @@ export function useAuth(options?: UseAuthOptions) {
   const logoutMutation = useMutation({
     mutationFn: logout,
     onMutate: async () => {
+      const revision = pushSessionGate.getRevision();
       await queryClient.cancelQueries({
         queryKey: ["currentUser"],
       });
 
-      queryClient.setQueryData(["currentUser"], null);
+      if (pushSessionGate.getRevision() === revision) {
+        queryClient.setQueryData(["currentUser"], null);
+      }
+      return { revision };
     },
-    onSettled: () => {
+    onSettled: (_data, _error, _variables, context) => {
+      // A slow server logout must not erase a newer login from the query cache.
+      if (pushSessionGate.snapshot() ||
+          pushSessionGate.getRevision() !== (context?.revision ?? -2) + 1) return;
       queryClient.setQueryData(["currentUser"], null);
 
       queryClient.removeQueries({

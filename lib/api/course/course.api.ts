@@ -1,4 +1,4 @@
-import { apiFetch } from "../client";
+import { apiFetch, isNotFoundError } from "../client";
 import type {
   CourseDetail,
   CourseDetailResponse,
@@ -8,24 +8,25 @@ import type {
   PublicCourse,
 } from "./course.type";
 
+/*
+ * These throw when the request fails. They used to return an empty list or
+ * null instead, which was then cached for up to a day, so one timeout on a
+ * slow connection showed "No courses found" until the app was restarted.
+ */
 export async function getCourses(): Promise<CourseListItem[]> {
-  try {
-    const response = await apiFetch<CoursesResponse>(
-      "/v1/courses?fields=name,slug",
-      {
-        method: "GET",
-        auth: false,
-      },
-    );
+  const response = await apiFetch<CoursesResponse>(
+    "/v1/courses?fields=name,slug",
+    {
+      method: "GET",
+      auth: false,
+    },
+  );
 
-    if (response.status !== "success") {
-      return [];
-    }
-
-    return response.data?.courses ?? [];
-  } catch (error) {
-    return [];
+  if (response.status !== "success") {
+    throw new Error("Unable to load courses");
   }
+
+  return response.data?.courses ?? [];
 }
 
 export async function getCourseBySlug(
@@ -41,12 +42,16 @@ export async function getCourseBySlug(
     );
 
     if (response.status !== "success") {
-      return null;
+      throw new Error("Unable to load this course");
     }
 
     return response.data?.course ?? null;
   } catch (error) {
-    return null;
+    if (isNotFoundError(error)) {
+      return null;
+    }
+
+    throw error;
   }
 }
 
@@ -63,11 +68,15 @@ export async function getPublicCourse(
     );
 
     if (response.status !== "success") {
-      return null;
+      throw new Error("Unable to load this course");
     }
 
     return response.data?.course ?? null;
   } catch (error) {
-    return null;
+    if (isNotFoundError(error)) {
+      return null;
+    }
+
+    throw error;
   }
 }

@@ -1,11 +1,48 @@
 import { apiFetch } from "../client";
 import type {
   Exam,
+  ExamCategoryWithCount,
   ExamGroup,
   GetPublicBatchExamsParams,
+  PublicBatchExamCategoriesResponse,
   PublicBatchExamResponse,
   PublicBatchExamsResponse,
 } from "./exam.type";
+
+export async function getPublicBatchExamCategories(
+  batchId: string,
+): Promise<{
+  examCategories: ExamCategoryWithCount[];
+  totalPublishedExams: number;
+}> {
+  if (!batchId) {
+    return {
+      examCategories: [],
+      totalPublishedExams: 0,
+    };
+  }
+
+  const searchParams = new URLSearchParams({
+    batchId,
+  });
+
+  const response = await apiFetch<PublicBatchExamCategoriesResponse>(
+    `/v1/exam-categories?${searchParams.toString()}`,
+    {
+      method: "GET",
+      auth: true,
+    },
+  );
+
+  if (response.status !== "success") {
+    throw new Error("Unable to load exam categories");
+  }
+
+  return {
+    examCategories: response.data?.examCategories ?? [],
+    totalPublishedExams: response.data?.totalPublishedExams ?? 0,
+  };
+}
 
 export async function getPublicBatchExams(
   batchId: string,
@@ -31,6 +68,10 @@ export async function getPublicBatchExams(
 
     if (params?.fields) {
       searchParams.set("fields", params.fields);
+    }
+
+    if (params?.category) {
+      searchParams.set("category", params.category);
     }
 
     const safeBatchId = encodeURIComponent(batchId);

@@ -2,7 +2,11 @@ import AsyncStorage from "@react-native-async-storage/async-storage";
 
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 
-import { deactivateMyAccount, updateEnrollmentProfile } from "./user.api";
+import {
+  deactivateMyAccount,
+  deleteMyAccount,
+  updateEnrollmentProfile,
+} from "./user.api";
 
 import type { User } from "../auth/auth.type";
 
@@ -85,5 +89,29 @@ export function useDeactivateMyAccount() {
     deactivateAccountError: mutation.error,
 
     resetDeactivateAccount: mutation.reset,
+  };
+}
+
+/**
+ * Current user permanently deletes their account.
+ */
+export function useDeleteMyAccount() {
+  const queryClient = useQueryClient();
+
+  const mutation = useMutation<void, Error, void>({
+    mutationFn: deleteMyAccount,
+
+    onSuccess: async () => {
+      await clearPersistedAuth();
+
+      queryClient.clear();
+    },
+  });
+
+  return {
+    deleteAccount: mutation.mutateAsync,
+    isDeletingAccount: mutation.isPending,
+    deleteAccountError: mutation.error,
+    resetDeleteAccount: mutation.reset,
   };
 }

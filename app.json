@@ -1,13 +1,29 @@
 {
   "expo": {
+    "scheme": "nkeducation",
+    "ios": {
+      "bundleIdentifier": "com.nkeducation.app",
+      "associatedDomains": ["applinks:api.nk1steducation.com"],
+      "buildNumber": "31",
+      "infoPlist": {
+        "ITSAppUsesNonExemptEncryption": false,
+        "NSCalendarsUsageDescription": "NK Education may access your calendar to support scheduling and joining live classes.",
+        "NSContactsUsageDescription": "NK Education may access your contacts when supported live-class features require contact access."
+      }
+    },
     "name": "NK Education",
     "slug": "nk1steducation",
-    "version": "1.1.2",
+    "version": "1.1.7",
+    "runtimeVersion": {
+      "policy": "appVersion"
+    },
+    "updates": {
+      "url": "https://u.expo.dev/d295ce9d-aa4e-4428-b359-fa965ca80e83"
+    },
     "icon": "./assets/icon.png",
     "newArchEnabled": true,
     "plugins": [
       "expo-router",
-
       [
         "expo-splash-screen",
         {
@@ -21,10 +37,15 @@
           }
         }
       ],
-
-      "expo-secure-store",
+      [
+        "expo-secure-store",
+        {
+          "faceIDPermission": false
+        }
+      ],
       "./withZoomManifest.js",
       "./withNetworkConfig.js",
+      "./plugins/withNotificationImages",
       [
         "@react-native-google-signin/google-signin",
         {
@@ -71,7 +92,16 @@
           }
         }
       ],
-      "expo-localization"
+      [
+        "expo-notifications",
+        {
+          "enableBackgroundRemoteNotifications": true
+        }
+      ],
+      "expo-localization",
+      "expo-iap",
+      "@sentry/react-native/expo",
+      "@sentry/react-native"
     ],
     "android": {
       "allowBackup": false,
@@ -87,9 +117,6 @@
         "android.permission.BLUETOOTH_ADMIN",
         "android.permission.BLUETOOTH_CONNECT",
         "android.permission.BLUETOOTH_SCAN",
-        "android.permission.FOREGROUND_SERVICE",
-        "android.permission.FOREGROUND_SERVICE_MICROPHONE",
-        "android.permission.FOREGROUND_SERVICE_CONNECTED_DEVICE",
         "android.permission.POST_NOTIFICATIONS",
         "android.permission.WAKE_LOCK",
         "android.permission.DOWNLOAD_WITHOUT_NOTIFICATION",
@@ -105,7 +132,21 @@
         "android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK"
       ],
       "package": "com.nk1steducation.app",
-      "versionCode": 20,
+      "intentFilters": [
+        {
+          "action": "VIEW",
+          "autoVerify": true,
+          "data": [
+            {
+              "scheme": "https",
+              "host": "api.nk1steducation.com",
+              "pathPrefix": "/api/v1/purchases/esewa/app-return/"
+            }
+          ],
+          "category": ["BROWSABLE", "DEFAULT"]
+        }
+      ],
+      "versionCode": 28,
       "softwareKeyboardLayoutMode": "resize"
     },
     "web": {
@@ -115,13 +156,6 @@
       "router": {},
       "eas": {
         "projectId": "d295ce9d-aa4e-4428-b359-fa965ca80e83"
-      }
-    },
-    "ios": {
-      "bundleIdentifier": "com.nk1steducation.app",
-      "buildNumber": "20",
-      "infoPlist": {
-        "ITSAppUsesNonExemptEncryption": false
       }
     }
   }

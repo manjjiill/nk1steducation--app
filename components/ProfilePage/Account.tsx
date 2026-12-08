@@ -15,26 +15,26 @@ import { useAuth } from "../../lib/api/auth/auth.hook";
 import { showErrorToast } from "../../utils/showErrorToast";
 import { ConfirmationModal } from "../../components/ui/ConfirmationModal";
 import { logout } from "@/lib/api/auth/auth.api";
+import { useDeleteMyAccount } from "@/lib/api/user/user.hook";
 import DangerZone from "./DangerZone";
 
 export default function Account() {
   const { user, isLoadingUser } = useAuth();
 
   const [deleteModalVisible, setDeleteModalVisible] = useState(false);
+  const { deleteAccount, isDeletingAccount } = useDeleteMyAccount();
 
   const handleDeleteAccount = async () => {
     try {
-      setDeleteModalVisible(false);
+      await deleteAccount();
 
-      await new Promise((r) => setTimeout(r, 800));
+      setDeleteModalVisible(false);
 
       Toast.show({
         type: "success",
-        text1: "Account scheduled for deletion",
-        text2: "You have been logged out successfully.",
+        text1: "Account deleted",
+        text2: "Your account has been deleted successfully.",
       });
-
-      await logout();
 
       router.replace("/(auth)/auth");
     } catch (error) {
@@ -75,19 +75,22 @@ export default function Account() {
           </View>
         </View>
 
-        {/* Danger Zone */}
-        <DangerZone />
+        <DangerZone onDeleteAccount={() => setDeleteModalVisible(true)} />
       </ScrollView>
 
       {/* Confirmation Modal */}
       <ConfirmationModal
         visible={deleteModalVisible}
         title="Delete Account"
-        description="This action cannot be undone. Are you sure you want to permanently delete your account?"
-        confirmText="Delete"
+        description="This will permanently delete your account and associated personal data. This action cannot be undone."
+        confirmText="Delete Account"
         cancelText="Cancel"
-        // confirmLoading={isDeletingAccount}
-        onClose={() => setDeleteModalVisible(false)}
+        confirmLoading={isDeletingAccount}
+        onClose={() => {
+          if (!isDeletingAccount) {
+            setDeleteModalVisible(false);
+          }
+        }}
         onConfirm={handleDeleteAccount}
       />
     </View>

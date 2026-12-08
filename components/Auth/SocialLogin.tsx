@@ -1,6 +1,6 @@
-import { ActivityIndicator, Image, Platform, Pressable } from "react-native";
+import { ActivityIndicator, Image, Pressable, View } from "react-native";
+
 import { P } from "../ui/Typography";
-import * as Localization from "expo-localization";
 
 type SocialButtonProps = {
   title?: string;
@@ -15,36 +15,40 @@ export function GoogleButton({
   disabled = false,
   loading = false,
 }: SocialButtonProps) {
-  const countryCode = Localization.getLocales()[0]?.regionCode;
-
-  // iOS only:
-  // Hide Google login when device region is outside Nepal.
-  // Android always shows Google login.
-  if (Platform.OS === "ios" && countryCode !== "NP") {
-    return null;
-  }
-
   const isDisabled = disabled || loading;
 
   return (
     <Pressable
       onPress={onPress}
       disabled={isDisabled}
-      className={`h-14 flex-row items-center justify-center gap-4 rounded-full bg-light-primary/10 ${
+      className={`h-14 flex-row items-center justify-center rounded-full bg-light-primary/10 ${
         isDisabled ? "opacity-60" : "opacity-100"
       }`}
     >
-      {loading ? (
-        <ActivityIndicator />
-      ) : (
-        <Image
-          source={require("../../assets/icons/google.png")}
-          className="h-6 w-6"
-          resizeMode="contain"
-        />
-      )}
+      <View className="flex-row items-center justify-center gap-2.5">
+        {loading ? (
+          <ActivityIndicator />
+        ) : (
+          <Image
+            source={require("../../assets/icons/google.png")}
+            style={{
+              width: 15,
+              height: 15,
+            }}
+            resizeMode="contain"
+          />
+        )}
 
-      <P className="font-saansMedium">{loading ? "Signing in..." : title}</P>
+        <P
+          style={{
+            fontSize: 18,
+            lineHeight: 22,
+          }}
+          className="font-saansMedium tracking-tight"
+        >
+          {loading ? "Signing in..." : title}
+        </P>
+      </View>
     </Pressable>
   );
 }

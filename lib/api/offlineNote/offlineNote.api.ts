@@ -7,8 +7,68 @@ import type {
   OfflineNoteStatusResponse,
 } from "./offlineNote.type";
 import { Note } from "../note/note.type";
+import { getOfflineEncryptedNoteUri } from "../../offline/secureOfflineNote";
 
 const OFFLINE_NOTES_CACHE_KEY = "@offline_notes_metadata_cache";
+
+/*
+ * A copy of the saved notes list on the phone, for opening Saved Notes
+ * offline. It is updated when the list loads and whenever a note is saved
+ * or removed, so a note saved just before going offline is listed.
+ */
+async function readCachedOfflineNotes(): Promise<OfflineNote[]> {
+  try {
+    const cached = await AsyncStorage.getItem(OFFLINE_NOTES_CACHE_KEY);
+    const parsed = cached ? JSON.parse(cached) : [];
+    return Array.isArray(parsed) ? (parsed as OfflineNote[]) : [];
+  } catch {
+    return [];
+  }
+}
+
+async function writeCachedOfflineNotes(notes: OfflineNote[]) {
+  try {
+    await AsyncStorage.setItem(OFFLINE_NOTES_CACHE_KEY, JSON.stringify(notes));
+  } catch {
+    // Only the offline list is affected.
+  }
+}
+
+function cachedNoteId(entry: OfflineNote) {
+  const note = entry.note as unknown;
+  return typeof note === "string" ? note : entry.note?._id;
+}
+
+/** After saving a note offline: list it in the phone's copy. */
+export async function rememberOfflineNote(
+  note: { _id: string; title?: string },
+  entry?: OfflineNote | null,
+) {
+  const now = new Date().toISOString();
+  const record: OfflineNote = {
+    _id: entry?._id ?? `local-${note._id}`,
+    user: entry?.user ?? "",
+    // The server's copy may only hold the note id; keep the full note.
+    note: (entry?.note && typeof entry.note === "object"
+      ? { ...note, ...entry.note }
+      : note) as OfflineNote["note"],
+    savedAt: entry?.savedAt ?? now,
+    createdAt: entry?.createdAt ?? now,
+    updatedAt: entry?.updatedAt ?? now,
+  };
+  const others = (await readCachedOfflineNotes()).filter(
+    (item) => cachedNoteId(item) !== note._id,
+  );
+  await writeCachedOfflineNotes([record, ...others]);
+}
+
+/** After removing a saved note: drop it from the phone's copy. */
+export async function forgetOfflineNote(noteId: string) {
+  const notes = await readCachedOfflineNotes();
+  await writeCachedOfflineNotes(
+    notes.filter((item) => cachedNoteId(item) !== noteId),
+  );
+}
 
 export async function getMyOfflineNotes(): Promise<OfflineNote[]> {
   try {
@@ -17,25 +77,23 @@ export async function getMyOfflineNotes(): Promise<OfflineNote[]> {
     });
 
     if (response.status === "success" && response.data?.offlineNotes) {
-      await AsyncStorage.setItem(
-        OFFLINE_NOTES_CACHE_KEY,
-        JSON.stringify(response.data.offlineNotes),
-      );
+      await writeCachedOfflineNotes(response.data.offlineNotes);
       return response.data.offlineNotes;
     }
 
     return [];
-  } catch (error) {
-    // ✅ FALLBACK: If network fails (offline), pull from the local cache
-    try {
-      const cachedData = await AsyncStorage.getItem(OFFLINE_NOTES_CACHE_KEY);
-      if (cachedData) {
-        return JSON.parse(cachedData) as OfflineNote[];
-      }
-    } catch (cacheError) {
-      console.error("Cache read failed", cacheError);
-    }
-    return [];
+  } catch {
+    // Offline: the phone's copy, limited to notes whose file is on the phone.
+    const cached = await readCachedOfflineNotes();
+    const available = await Promise.all(
+      cached.map(async (entry) => {
+        const noteId = cachedNoteId(entry);
+        if (!noteId || typeof entry.note !== "object") return null;
+        const uri = await getOfflineEncryptedNoteUri(noteId).catch(() => null);
+        return uri ? entry : null;
+      }),
+    );
+    return available.filter((entry): entry is OfflineNote => entry !== null);
   }
 }
 
@@ -73,6 +131,7 @@ export async function removeOfflineNote(noteId: string): Promise<boolean> {
       },
     );
 
+    if (response.status === "success") await forgetOfflineNote(noteId);
     return response.status === "success";
   } catch (error) {
     throw error;

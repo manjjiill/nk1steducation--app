@@ -1,4 +1,7 @@
 import { apiFetch } from "../client";
+import { fetch as expoFetch } from "expo/fetch";
+import { File } from "expo-file-system";
+import { Platform } from "react-native";
 import type {
   CreateDiscussionPostInput,
   CreateDiscussionReplyInput,
@@ -114,9 +117,37 @@ export async function getDiscussionPostDetails(
   }
 }
 
+// Uploads can be slow on mobile networks, so allow longer than the default.
+const IMAGE_UPLOAD_TIMEOUT_MS = 60000;
+
+async function createReplyImageFormData(input: CreateDiscussionReplyInput) {
+  const content = input.content.trim();
+  if (!content) throw new Error("Please enter reply text before attaching an image.");
+  const form = new FormData();
+  form.append("content", content);
+  if (input.parentReply) form.append("parentReply", input.parentReply);
+  const image = input.discussionImage;
+  if (image?.uri) {
+    // expo/fetch needs a real Blob/File, not RN's proprietary URI object.
+    const file = Platform.OS === "web"
+      ? await (await fetch(image.uri)).blob()
+      : new File(image.uri);
+    form.append("discussionImage", file, image.fileName ?? "reply-image.jpg");
+  }
+  return form;
+}
+
+const fetchReplyImage = (url: string, options: RequestInit): Promise<Response> =>
+  expoFetch(url, {
+    ...options,
+    body: options.body ?? undefined,
+    signal: options.signal ?? undefined,
+  });
+
 function createDiscussionFormData(input: {
   type?: string;
   content?: string;
+  parentReply?: string | null;
   discussionImage?: {
     uri: string;
     fileName?: string | null;
@@ -131,6 +162,10 @@ function createDiscussionFormData(input: {
 
   if (input.content !== undefined) {
     formData.append("content", input.content);
+  }
+
+  if (input.parentReply) {
+    formData.append("parentReply", input.parentReply);
   }
 
   if (input.discussionImage?.uri) {
@@ -318,65 +353,80 @@ export async function getDiscussionReplies(
 
 /**
  * Create reply under a post.
+ * Sends multipart only when an image is attached, otherwise JSON.
+ * Request errors are thrown so the server's message can be shown.
  */
 export async function createDiscussionReply(
   batchId: string,
   postId: string,
   input: CreateDiscussionReplyInput,
 ): Promise<DiscussionReply | null> {
-  try {
-    if (!batchId || !postId) {
-      return null;
-    }
-
-    const response = await apiFetch<DiscussionSingleResponse<DiscussionReply>>(
-      `/v1/batches/${batchId}/discussions/${postId}/replies`,
-      {
-        method: "POST",
-        body: JSON.stringify(input),
-      },
-    );
-
-    if (response.status !== "success") {
-      return null;
-    }
-
-    return response.data ?? null;
-  } catch (error) {
-
+  if (!batchId || !postId) {
     return null;
   }
+
+  const { discussionImage, ...fields } = input;
+
+  const response = await apiFetch<DiscussionSingleResponse<DiscussionReply>>(
+    `/v1/batches/${batchId}/discussions/${postId}/replies`,
+    discussionImage
+      ? {
+          method: "POST",
+          body: await createReplyImageFormData({ ...fields, discussionImage }),
+          fetcher: fetchReplyImage,
+          timeoutMs: IMAGE_UPLOAD_TIMEOUT_MS,
+        }
+      : {
+          method: "POST",
+          body: JSON.stringify(fields),
+        },
+  );
+
+  if (response.status !== "success") {
+    return null;
+  }
+
+  return response.data ?? null;
 }
 
 /**
  * Update reply.
+ * A new image is sent as multipart and wins over `removeImage`.
+ * Request errors are thrown so the server's message can be shown.
  */
 export async function updateDiscussionReply(
   batchId: string,
   replyId: string,
   input: UpdateDiscussionReplyInput,
 ): Promise<DiscussionReply | null> {
-  try {
-    if (!batchId || !replyId) {
-      return null;
-    }
-
-    const response = await apiFetch<DiscussionSingleResponse<DiscussionReply>>(
-      `/v1/batches/${batchId}/discussions/replies/${replyId}`,
-      {
-        method: "PATCH",
-        body: JSON.stringify(input),
-      },
-    );
-
-    if (response.status !== "success") {
-      return null;
-    }
-
-    return response.data ?? null;
-  } catch (error) {
+  if (!batchId || !replyId) {
     return null;
   }
+
+  const { content, discussionImage, removeImage } = input;
+
+  const response = await apiFetch<DiscussionSingleResponse<DiscussionReply>>(
+    `/v1/batches/${batchId}/discussions/replies/${replyId}`,
+    discussionImage
+      ? {
+          method: "PATCH",
+          body: await createReplyImageFormData({ content, discussionImage }),
+          fetcher: fetchReplyImage,
+          timeoutMs: IMAGE_UPLOAD_TIMEOUT_MS,
+        }
+      : {
+          method: "PATCH",
+          body: JSON.stringify(
+            removeImage ? { content, removeImage: true } : { content },
+          ),
+        },
+  );
+
+  if (response.status !== "success") {
+    return null;
+  }
+
+  return response.data ?? null;
 }
 
 /**

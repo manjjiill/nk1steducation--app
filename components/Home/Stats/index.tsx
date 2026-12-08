@@ -1,6 +1,11 @@
-import React from "react";
+import React, { useEffect, useState, useSyncExternalStore } from "react";
 import { Image, Pressable, View } from "react-native";
 import { router } from "expo-router";
+import { useReducedMotion } from "react-native-reanimated";
+import {
+  hasSeenHomeSection,
+  subscribeHomeSections,
+} from "../../../lib/home/sectionVisibility";
 import { useAuth } from "../../../lib/api/auth/auth.hook";
 import { H2, H3, P } from "../../ui/Typography";
 import { Button } from "../../ui/Button";
@@ -32,8 +37,75 @@ const STATS = [
   },
 ];
 
+const COUNT_DURATION_MS = 1600;
+
+const easeOutCubic = (t: number) => 1 - Math.pow(1 - t, 3);
+
+/** Splits "100K+" into 100 and "K+", so only the number counts up. */
+function parseStat(value: string) {
+  const match = value.match(/^(\d+)(.*)$/);
+
+  return match
+    ? { target: Number(match[1]), suffix: match[2] }
+    : { target: null, suffix: value };
+}
+
+const hasSeenStatsSection = () => hasSeenHomeSection("stats");
+
+/** Counts a stat up from zero once `play` turns true. */
+function CountUp({ value, play }: { value: string; play: boolean }) {
+  const reduceMotion = useReducedMotion();
+  const { target, suffix } = parseStat(value);
+  const [current, setCurrent] = useState(0);
+
+  useEffect(() => {
+    if (!play || target === null) {
+      return;
+    }
+
+    if (reduceMotion) {
+      setCurrent(target);
+      return;
+    }
+
+    let frame: number;
+    const start = Date.now();
+
+    const tick = () => {
+      const progress = Math.min((Date.now() - start) / COUNT_DURATION_MS, 1);
+      setCurrent(Math.round(easeOutCubic(progress) * target));
+
+      if (progress < 1) {
+        frame = requestAnimationFrame(tick);
+      }
+    };
+
+    frame = requestAnimationFrame(tick);
+
+    return () => cancelAnimationFrame(frame);
+  }, [play, target, reduceMotion]);
+
+  if (target === null) {
+    return <>{value}</>;
+  }
+
+  return (
+    <>
+      {current}
+      {suffix}
+    </>
+  );
+}
+
 export default function Stats() {
   const { user } = useAuth();
+
+  // Starts counting when the section is scrolled into view, not on mount.
+  const play = useSyncExternalStore(
+    subscribeHomeSections,
+    hasSeenStatsSection,
+    hasSeenStatsSection,
+  );
 
   return (
     <View className="w-[90%] self-center">
@@ -57,7 +129,7 @@ export default function Stats() {
           >
             <View className="items-center z-10 translate-y-[-1.5rem]">
               <H3 className="text-[2.5rem] leading-[3rem] font-editorialRegular text-center tracking-tighter">
-                {item.number}
+                <CountUp value={item.number} play={play} />
               </H3>
 
               <P className="text-center text-base font-saansRegular tracking-tight text-black/70">

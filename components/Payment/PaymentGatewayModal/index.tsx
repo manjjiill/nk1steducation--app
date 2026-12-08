@@ -30,6 +30,8 @@ type PaymentGatewayModalProps = {
   visible: boolean;
   paymentData: PaymentFormData | null;
   onClose: () => void;
+  /** Where to go once the payment is done. Defaults to the student's batches. */
+  successPath?: string;
 };
 
 function escapeHtml(value: unknown) {
@@ -244,6 +246,7 @@ export default function PaymentGatewayModal({
   visible,
   paymentData,
   onClose,
+  successPath = "/profile/batches",
 }: PaymentGatewayModalProps) {
   const insets = useSafeAreaInsets();
 
@@ -290,7 +293,7 @@ export default function PaymentGatewayModal({
 
     setTimeout(() => {
       router.replace({
-        pathname: "/profile/batches",
+        pathname: successPath,
 
         params: {
           paymentStatus: result?.purchaseStatus.toLowerCase() ?? "processing",
@@ -385,7 +388,7 @@ export default function PaymentGatewayModal({
 
       setTimeout(() => {
         router.replace({
-          pathname: "/profile/batches",
+          pathname: successPath,
 
           params: {
             paymentStatus: "processing",

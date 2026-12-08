@@ -1,5 +1,12 @@
-import React, { useState } from "react";
-import { Alert, Image, Pressable, Text, View } from "react-native";
+import React, { useEffect, useRef, useState } from "react";
+import {
+  ActivityIndicator,
+  Alert,
+  Pressable,
+  Text,
+  TextInput,
+  View,
+} from "react-native";
 import Animated, {
   useAnimatedStyle,
   useSharedValue,
@@ -11,11 +18,22 @@ import { Ionicons } from "@expo/vector-icons";
 import { P } from "../ui/Typography";
 import { formatTimeAgo } from "@/utils";
 import AnimatedHeartButton from "../ui/HeartButton";
-import { TextInput } from "react-native-gesture-handler";
+import type {
+  DiscussionImageInput,
+  UpdateDiscussionReplyInput,
+} from "@/lib/api/discussion/discussion.type";
+import { useReplyImagePicker } from "@/hooks/useReplyImagePicker";
+import { REPLY_IMAGE_HINT } from "@/utils/replyImage";
+import {
+  DiscussionReplyImage,
+  ReplyImageThumbnail,
+} from "./DiscussionReplyImage";
+import RemoteImage from "../ui/RemoteImage";
 
 export type DiscussionReply = {
   _id: string;
   content: string;
+  imageUrl?: string | null;
   createdAt: string;
   upvoteCount?: number;
   isUpvoted?: boolean;
@@ -30,15 +48,18 @@ type DiscussionReplyCardProps = {
   reply: DiscussionReply;
   onUpvotePress?: (reply: DiscussionReply) => void | Promise<void>;
   onDeletePress?: (reply: DiscussionReply) => void | Promise<void>;
+  // Resolves to true when saved, so the card can leave edit mode.
   onUpdatePress?: (
     reply: DiscussionReply,
-    content: string,
-  ) => void | Promise<void>;
+    input: UpdateDiscussionReplyInput,
+  ) => Promise<boolean>;
   isDeleting?: boolean;
   isUpdating?: boolean;
   isUpvoting?: boolean;
   isBlocked?: boolean;
   isMuted?: boolean;
+  onEditingChange?: (replyId: string, editing: boolean) => void;
+  onEditInputFocus?: (input: TextInput) => void;
 };
 
 function DiscussionReplyCard({
@@ -51,10 +72,27 @@ function DiscussionReplyCard({
   isUpvoting = false,
   isBlocked,
   isMuted,
+  onEditingChange,
+  onEditInputFocus,
 }: DiscussionReplyCardProps) {
   const [menuVisible, setMenuVisible] = useState(false);
   const [isEditing, setIsEditing] = useState(false);
+  const editInputRef = useRef<TextInput>(null);
+  useEffect(() => {
+    onEditingChange?.(reply._id, isEditing);
+    return () => {
+      onEditingChange?.(reply._id, false);
+    };
+  }, [isEditing, onEditingChange, reply._id]);
   const [content, setContent] = useState(reply.content);
+  // A newly picked image replaces the current one.
+  const [editImage, setEditImage] = useState<DiscussionImageInput | null>(null);
+  const [removeCurrentImage, setRemoveCurrentImage] = useState(false);
+  const { pickImage, isPicking } = useReplyImagePicker();
+
+  const currentImageUrl = reply.imageUrl ?? null;
+  const hasImage =
+    Boolean(editImage) || (Boolean(currentImageUrl) && !removeCurrentImage);
 
   const userName = reply.user.name || "Unknown User";
   const avatarInitial = userName.charAt(0).toUpperCase();
@@ -83,15 +121,35 @@ function DiscussionReplyCard({
     );
   };
 
+  const resetEditState = () => {
+    setContent(reply.content);
+    setEditImage(null);
+    setRemoveCurrentImage(false);
+  };
+
   const handleStartUpdate = () => {
     setMenuVisible(false);
-    setContent(reply.content);
+    resetEditState();
     setIsEditing(true);
   };
 
   const handleCancelUpdate = () => {
-    setContent(reply.content);
+    resetEditState();
     setIsEditing(false);
+  };
+
+  const handlePickEditImage = async () => {
+    const image = await pickImage();
+
+    if (image) {
+      setEditImage(image);
+    }
+  };
+
+  const handleRemoveEditImage = () => {
+    // Back to the current image, if there is one.
+    setEditImage(null);
+    setRemoveCurrentImage(false);
   };
 
   const handleSaveUpdate = async () => {
@@ -101,8 +159,29 @@ function DiscussionReplyCard({
       return;
     }
 
-    await onUpdatePress?.(reply, trimmedContent);
-    setIsEditing(false);
+    const shouldRemoveImage =
+      !editImage && removeCurrentImage && Boolean(currentImageUrl);
+
+    if (
+      trimmedContent === reply.content.trim() &&
+      !editImage &&
+      !shouldRemoveImage
+    ) {
+      handleCancelUpdate();
+      return;
+    }
+
+    const saved = await onUpdatePress?.(reply, {
+      content: trimmedContent,
+      discussionImage: editImage,
+      removeImage: shouldRemoveImage,
+    });
+
+    if (saved) {
+      setEditImage(null);
+      setRemoveCurrentImage(false);
+      setIsEditing(false);
+    }
   };
 
   const handleUpvotePress = async () => {
@@ -116,7 +195,7 @@ function DiscussionReplyCard({
       <View className="px-5 pt-5 pb-2">
         <View className="mb-4 flex-row items-center gap-3">
           {reply.user.avatarUrl ? (
-            <Image
+            <RemoteImage
               source={{ uri: reply.user.avatarUrl }}
               className="h-10 w-10 rounded-full bg-dark-primary"
               resizeMode="cover"
@@ -190,6 +269,11 @@ function DiscussionReplyCard({
         {isEditing ? (
           <View>
             <TextInput
+              ref={editInputRef}
+              onFocus={() => {
+                if (editInputRef.current)
+                  onEditInputFocus?.(editInputRef.current);
+              }}
               value={content}
               onChangeText={setContent}
               placeholder="Update your reply..."
@@ -199,7 +283,65 @@ function DiscussionReplyCard({
               className="min-h-[5rem] rounded-2xl bg-white px-4 py-3 text-base text-light-text font-saansRegular"
             />
 
-            <View className="mt-3 flex-row items-center justify-end gap-3">
+            {editImage ? (
+              <View className="mt-3">
+                <ReplyImageThumbnail
+                  uri={editImage.uri}
+                  onRemove={handleRemoveEditImage}
+                  disabled={isUpdating}
+                />
+              </View>
+            ) : currentImageUrl && !removeCurrentImage ? (
+              <View className="mt-3">
+                <ReplyImageThumbnail
+                  uri={currentImageUrl}
+                  onRemove={() => setRemoveCurrentImage(true)}
+                  disabled={isUpdating}
+                />
+              </View>
+            ) : currentImageUrl ? (
+              <View className="mt-3 flex-row items-center gap-2">
+                <P className="text-xs !text-gray-500">
+                  The image will be removed when you save.
+                </P>
+
+                <Pressable
+                  onPress={() => setRemoveCurrentImage(false)}
+                  disabled={isUpdating}
+                  hitSlop={8}
+                >
+                  <P className="text-xs !font-saansSemiBold !text-light-primary">
+                    Undo
+                  </P>
+                </Pressable>
+              </View>
+            ) : null}
+
+            <P className="mt-2 text-xs !text-gray-500">{REPLY_IMAGE_HINT}</P>
+
+            <View className="mt-3 flex-row items-center gap-3">
+              <Pressable
+                onPress={handlePickEditImage}
+                disabled={isUpdating || isPicking}
+                accessibilityRole="button"
+                accessibilityLabel={hasImage ? "Replace image" : "Attach image"}
+                className={`flex-row items-center gap-1.5 rounded-full bg-white px-3 py-2 ${
+                  isUpdating || isPicking ? "opacity-60" : ""
+                }`}
+              >
+                {isPicking ? (
+                  <ActivityIndicator size="small" />
+                ) : (
+                  <Ionicons name="image-outline" size={16} color="#374151" />
+                )}
+
+                <P className="text-xs uppercase tracking-tight !font-saansSemiBold text-gray-700">
+                  {hasImage ? "Replace" : "Image"}
+                </P>
+              </Pressable>
+
+              <View className="flex-1" />
+
               <Pressable
                 onPress={handleCancelUpdate}
                 disabled={isUpdating}
@@ -212,9 +354,9 @@ function DiscussionReplyCard({
 
               <Pressable
                 onPress={handleSaveUpdate}
-                disabled={isUpdating || !content.trim()}
+                disabled={isUpdating || isPicking || !content.trim()}
                 className={`rounded-full bg-light-primary px-5 py-2 ${
-                  isUpdating || !content.trim() ? "opacity-60" : ""
+                  isUpdating || isPicking || !content.trim() ? "opacity-60" : ""
                 }`}
               >
                 <P className="text-xs uppercase tracking-tight !font-saansSemiBold text-white">
@@ -224,9 +366,18 @@ function DiscussionReplyCard({
             </View>
           </View>
         ) : (
-          <P className="text-base text-light-text font-saansRegular leading-5">
-            {reply.content}
-          </P>
+          <>
+            <P className="text-base text-light-text font-saansRegular leading-5">
+              {reply.content}
+            </P>
+
+            {currentImageUrl ? (
+              <DiscussionReplyImage
+                key={currentImageUrl}
+                uri={currentImageUrl}
+              />
+            ) : null}
+          </>
         )}
       </View>
 

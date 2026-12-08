@@ -1,6 +1,6 @@
 import Toast from "react-native-toast-message";
 import { z } from "zod";
-import { View } from "react-native";
+import { Platform, View } from "react-native";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { Input } from "../ui/Input";
@@ -11,9 +11,10 @@ import { useAuth } from "../../lib/api/auth/auth.hook";
 import { useRouter } from "expo-router";
 import { showErrorToast } from "../../utils/showErrorToast";
 import {
-  GoogleSignin,
   statusCodes,
 } from "@react-native-google-signin/google-signin";
+import { signInWithGoogleAccountPicker } from "../../lib/google/googleSignin";
+import { getLocales } from "expo-localization";
 
 const signupSchema = z
   .object({
@@ -40,7 +41,22 @@ type SignupForm = z.infer<typeof signupSchema>;
 export default function Signup() {
   const { register, isRegistering, loginWithGoogle, isLoggingInWithGoogle } =
     useAuth();
+
   const router = useRouter();
+
+  /**
+   * Android:
+   * Always show Google login.
+   *
+   * iOS:
+   * Show only when device region is Nepal.
+   */
+  const isNepal = getLocales().some(
+    (locale) => locale.regionCode?.toUpperCase() === "NP",
+  );
+
+  const showGoogleLogin =
+    Platform.OS === "android" || (Platform.OS === "ios" && isNepal);
 
   const { control, handleSubmit } = useForm<SignupForm>({
     resolver: zodResolver(signupSchema),
@@ -77,7 +93,9 @@ export default function Signup() {
 
   const handleGoogleLogin = async () => {
     try {
-      const userInfo = await GoogleSignin.signIn();
+      const userInfo = await signInWithGoogleAccountPicker();
+
+      if (userInfo.type === "cancelled") return;
 
       const idToken = userInfo.data?.idToken;
 
@@ -85,7 +103,9 @@ export default function Signup() {
         throw new Error("Google ID token not found");
       }
 
-      await loginWithGoogle({ idToken });
+      await loginWithGoogle({
+        idToken,
+      });
 
       Toast.show({
         type: "success",
@@ -109,6 +129,7 @@ export default function Signup() {
           text1: "Google Play Services unavailable",
           text2: "Please update Google Play Services and try again.",
         });
+
         return;
       }
 
@@ -116,12 +137,22 @@ export default function Signup() {
     }
   };
 
+  const isSignupPending = isRegistering || isLoggingInWithGoogle;
+
   return (
     <View className="gap-5">
-      <GoogleButton
-        onPress={handleGoogleLogin}
-        disabled={isLoggingInWithGoogle}
-      />
+      {showGoogleLogin && (
+        <>
+          <GoogleButton
+            onPress={handleGoogleLogin}
+            disabled={isSignupPending}
+            loading={isLoggingInWithGoogle}
+          />
+
+          <Separator />
+        </>
+      )}
+
       <Separator />
 
       <Input
@@ -170,7 +201,7 @@ export default function Signup() {
         title={isRegistering ? "Creating account..." : "Signup"}
         className="mt-4"
         onPress={handleSubmit(onSubmit)}
-        disabled={isRegistering}
+        disabled={isSignupPending}
       />
     </View>
   );

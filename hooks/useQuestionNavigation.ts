@@ -1,4 +1,4 @@
-import { RefObject, useRef, useState } from "react";
+import { RefObject, useCallback, useRef, useState } from "react";
 import { ScrollView, UIManager, findNodeHandle, View } from "react-native";
 
 type Params<T> = {
@@ -19,9 +19,13 @@ export function useQuestionNavigation<T>({
   const questionRefs = useRef<Record<string, View | null>>({});
   const [activeQuestionIndex, setActiveQuestionIndex] = useState(0);
 
-  const setQuestionRef = (questionId: string, ref: View | null) => {
-    questionRefs.current[questionId] = ref;
-  };
+  // Stable, so memoized question rows are not re-rendered because of it.
+  const setQuestionRef = useCallback(
+    (questionId: string, ref: View | null) => {
+      questionRefs.current[questionId] = ref;
+    },
+    [],
+  );
 
   const handleJumpToQuestion = (index: number) => {
     const question = questions[index];
