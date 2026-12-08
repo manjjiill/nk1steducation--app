@@ -4,7 +4,7 @@
     "ios": {
       "bundleIdentifier": "com.nkeducation.app",
       "associatedDomains": ["applinks:api.nk1steducation.com"],
-      "buildNumber": "31",
+      "buildNumber": "32",
       "infoPlist": {
         "ITSAppUsesNonExemptEncryption": false,
         "NSCalendarsUsageDescription": "NK Education may access your calendar to support scheduling and joining live classes.",

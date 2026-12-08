@@ -1,6 +1,8 @@
 import React, { useEffect, useRef } from "react";
-import { ActivityIndicator, Text, View } from "react-native";
-import { router, useLocalSearchParams } from "expo-router";
+import { ActivityIndicator, Pressable, Text, View } from "react-native";
+import { router, useLocalSearchParams, type Href } from "expo-router";
+import { Ionicons } from "@expo/vector-icons";
+import { SafeAreaView } from "react-native-safe-area-context";
 import Toast from "react-native-toast-message";
 
 import ProtectedRoute from "@/components/Auth/ProtectedRoute";
@@ -31,12 +33,32 @@ function EsewaReturn() {
   const { checkStatus } = usePurchaseActions();
 
   const handled = useRef(false);
+  // Set when the student closes the screen: the check's result is then ignored.
+  const cancelled = useRef(false);
+
+  /*
+   * A student who left eSewa without paying should not have to wait for the
+   * check. Closing does not cancel a payment that went through: the backend
+   * still confirms it and the batch appears in their account.
+   */
+  const close = () => {
+    cancelled.current = true;
+
+    if (router.canGoBack()) {
+      router.back();
+      return;
+    }
+
+    router.replace("/(tabs)" as Href);
+  };
 
   useEffect(() => {
     if (handled.current) return;
     handled.current = true;
 
     const finish = (paymentStatus: string) => {
+      if (cancelled.current) return;
+
       router.replace({
         pathname: "/profile/batches",
         params: { paymentStatus },
@@ -62,6 +84,8 @@ function EsewaReturn() {
       try {
         const result = await checkStatus({ merchantTxnId });
 
+        if (cancelled.current) return;
+
         if (result.purchaseStatus === "PAID") {
           Toast.show({
             type: "success",
@@ -86,6 +110,8 @@ function EsewaReturn() {
 
         finish(result.purchaseStatus.toLowerCase());
       } catch {
+        if (cancelled.current) return;
+
         Toast.show({
           type: "info",
           text1: "Payment confirmation pending",
@@ -98,17 +124,41 @@ function EsewaReturn() {
   }, [checkStatus, params.MerchantTxnId, params.merchantTxnId]);
 
   return (
-    <View className="flex-1 items-center justify-center bg-white px-8">
-      <ActivityIndicator size="large" color="#60BB46" />
+    <SafeAreaView className="flex-1 bg-white">
+      <View className="flex-row justify-end px-4 pt-2">
+        <Pressable
+          onPress={close}
+          hitSlop={12}
+          accessibilityRole="button"
+          accessibilityLabel="Close"
+          className="h-10 w-10 items-center justify-center rounded-full bg-gray-100"
+        >
+          <Ionicons name="close" size={22} color="#374151" />
+        </Pressable>
+      </View>
 
-      <Text className="mt-5 text-center font-saansSemiBold text-lg text-black/85">
-        Confirming your eSewa payment
-      </Text>
+      <View className="flex-1 items-center justify-center px-8 pb-16">
+        <ActivityIndicator size="large" color="#60BB46" />
 
-      <Text className="mt-2 text-center font-saansMedium text-sm text-black/50">
-        Please keep the app open.
-      </Text>
-    </View>
+        <Text className="mt-5 text-center font-saansSemiBold text-lg text-black/85">
+          Confirming your eSewa payment
+        </Text>
+
+        <Text className="mt-2 text-center font-saansMedium text-sm text-black/50">
+          This takes a few seconds. Didn&apos;t pay? You can close this.
+        </Text>
+
+        <Pressable
+          onPress={close}
+          accessibilityRole="button"
+          className="mt-8 rounded-full border border-black/15 px-6 py-3"
+        >
+          <Text className="font-saansSemiBold text-sm uppercase tracking-tight text-black/75">
+            Cancel
+          </Text>
+        </Pressable>
+      </View>
+    </SafeAreaView>
   );
 }
 
