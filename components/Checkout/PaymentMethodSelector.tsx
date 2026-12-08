@@ -21,7 +21,12 @@ import {
 } from "lucide-react-native";
 import { useQuery } from "@tanstack/react-query";
 import RemoteImage from "@/components/ui/RemoteImage";
-import { ESEWA_INSTRUMENT_CODE, getEsewaConfig } from "@/lib/payment/esewa";
+import {
+  ESEWA_INSTRUMENT_CODE,
+  ESEWA_WEB_INSTRUMENT_CODE,
+  getEsewaConfig,
+  isEsewaInstrument,
+} from "@/lib/payment/esewa";
 import type {
   GroupedInstrument,
   Instrument,
@@ -183,55 +188,84 @@ function SelectedMark({ selected }: { selected: boolean }) {
 
 function EsewaOption({
   selected,
+  payOnWebsite,
   offerText,
   onPress,
+  onTogglePayOnWebsite,
 }: {
   selected: boolean;
+  /** Pay on eSewa's website inside the app instead of the eSewa app. */
+  payOnWebsite: boolean;
   offerText: string | null;
   onPress: () => void;
+  onTogglePayOnWebsite: () => void;
 }) {
   return (
-    <Pressable
-      accessibilityRole="radio"
-      accessibilityState={{ checked: selected }}
-      accessibilityLabel="Pay with eSewa"
-      onPress={onPress}
-      className={`flex-row items-center rounded-2xl border p-3.5 ${
-        selected
-          ? "border-[#60BB46] bg-[#60BB46]/[.08]"
-          : "border-[#60BB46]/30 bg-[#60BB46]/[.04] active:bg-[#60BB46]/[.08]"
-      }`}
-    >
-      {/* Same white tile as the bank logos, logo centred inside it. */}
-      <View className="h-12 w-12 items-center justify-center rounded-xl border border-black/[.06] bg-white">
-        <Image
-          source={require("@/assets/images/esewa.webp")}
-          style={{ width: 30, height: 30, borderRadius: 7 }}
-          resizeMode="contain"
-          accessibilityIgnoresInvertColors
-        />
-      </View>
-
-      <View className="ml-3.5 flex-1">
-        <Text className="font-saansSemiBold text-[15px] text-black/85">
-          eSewa
-        </Text>
-
-        {offerText ? (
-          <Text className="mt-0.5 font-saansMedium text-xs text-[#2f8f1f]">
-            {offerText}
-          </Text>
-        ) : null}
-      </View>
-
-      {selected ? (
-        <View className="h-6 w-6 items-center justify-center rounded-full bg-[#60BB46]">
-          <Check size={14} color="#ffffff" strokeWidth={3} />
+    <View>
+      <Pressable
+        accessibilityRole="radio"
+        accessibilityState={{ checked: selected }}
+        accessibilityLabel="Pay with eSewa"
+        onPress={onPress}
+        className={`flex-row items-center rounded-2xl border p-3.5 ${
+          selected
+            ? "border-[#60BB46] bg-[#60BB46]/[.08]"
+            : "border-[#60BB46]/30 bg-[#60BB46]/[.04] active:bg-[#60BB46]/[.08]"
+        }`}
+      >
+        {/* Same white tile as the bank logos, logo centred inside it. */}
+        <View className="h-12 w-12 items-center justify-center rounded-xl border border-black/[.06] bg-white">
+          <Image
+            source={require("@/assets/images/esewa.webp")}
+            style={{ width: 30, height: 30, borderRadius: 7 }}
+            resizeMode="contain"
+            accessibilityIgnoresInvertColors
+          />
         </View>
-      ) : (
-        <View className="h-6 w-6 rounded-full border-2 border-black/15" />
-      )}
-    </Pressable>
+
+        <View className="ml-3.5 flex-1">
+          <Text className="font-saansSemiBold text-[15px] text-black/85">
+            eSewa
+          </Text>
+
+          {offerText ? (
+            <Text className="mt-0.5 font-saansMedium text-xs text-[#2f8f1f]">
+              {offerText}
+            </Text>
+          ) : null}
+        </View>
+
+        {selected ? (
+          <View className="h-6 w-6 items-center justify-center rounded-full bg-[#60BB46]">
+            <Check size={14} color="#ffffff" strokeWidth={3} />
+          </View>
+        ) : (
+          <View className="h-6 w-6 rounded-full border-2 border-black/15" />
+        )}
+      </Pressable>
+
+      {/*
+       * The app cannot tell whether the eSewa app is installed, so students
+       * without it can choose eSewa's website, which opens inside the app.
+       */}
+      {selected ? (
+        <Pressable
+          accessibilityRole="button"
+          onPress={onTogglePayOnWebsite}
+          hitSlop={6}
+          className="mt-2 flex-row items-center px-1"
+        >
+          <Text className="font-saansMedium text-xs text-black/55">
+            {payOnWebsite
+              ? "Paying on the eSewa website. "
+              : "No eSewa app? "}
+          </Text>
+          <Text className="font-saansSemiBold text-xs text-[#2f8f1f] underline">
+            {payOnWebsite ? "Use the eSewa app instead" : "Pay on the eSewa website"}
+          </Text>
+        </Pressable>
+      ) : null}
+    </View>
   );
 }
 
@@ -351,7 +385,7 @@ export default function PaymentMethodSelector({
       return;
     }
 
-    if (value.instrument === ESEWA_INSTRUMENT_CODE) {
+    if (isEsewaInstrument(value.instrument)) {
       return;
     }
 
@@ -540,16 +574,28 @@ export default function PaymentMethodSelector({
                 <EsewaOption
                   selected={
                     value?.bankType === WALLET_BANK_TYPE &&
-                    value.instrument === ESEWA_INSTRUMENT_CODE
+                    isEsewaInstrument(value.instrument)
                   }
+                  payOnWebsite={value?.instrument === ESEWA_WEB_INSTRUMENT_CODE}
                   offerText={esewaOfferText}
                   onPress={() => {
                     Keyboard.dismiss();
+                    // Keep the student's app/website choice when re-tapped.
+                    if (isEsewaInstrument(value?.instrument)) return;
                     onChange({
                       bankType: WALLET_BANK_TYPE,
                       instrument: ESEWA_INSTRUMENT_CODE,
                     });
                   }}
+                  onTogglePayOnWebsite={() =>
+                    onChange({
+                      bankType: WALLET_BANK_TYPE,
+                      instrument:
+                        value?.instrument === ESEWA_WEB_INSTRUMENT_CODE
+                          ? ESEWA_INSTRUMENT_CODE
+                          : ESEWA_WEB_INSTRUMENT_CODE,
+                    })
+                  }
                 />
               ) : null}
 

@@ -20,6 +20,16 @@ import type { ProductType } from "../api/purchase/purchase.type";
 /** Selection code for direct eSewa in the payment method list. */
 export const ESEWA_INSTRUMENT_CODE = "ESEWA_DIRECT";
 
+/**
+ * eSewa paid on eSewa's website, shown inside the app, for students who do
+ * not have the eSewa app.
+ */
+export const ESEWA_WEB_INSTRUMENT_CODE = "ESEWA_WEB";
+
+export function isEsewaInstrument(code: string | null | undefined) {
+  return code === ESEWA_INSTRUMENT_CODE || code === ESEWA_WEB_INSTRUMENT_CODE;
+}
+
 export const ESEWA_RETURN_PATH = "/payment/esewa";
 
 const PENDING_KEY = "esewa:pendingPayment";
@@ -96,30 +106,19 @@ export type StartEsewaPaymentResult =
   /** Free product: the backend enrolled the student without payment. */
   | { kind: "enrolled" };
 
-/**
- * Books an eSewa payment for the product.
- *
- * Uses the eSewa app (INTENT) when the backend has it, otherwise eSewa's web
- * checkout (EPAY), whose form the caller shows in EsewaEpayModal. Throws with
- * the backend's message when eSewa is unavailable.
- */
-export async function startEsewaPayment(input: {
+type EsewaPurchaseInput = {
   productType: ProductType;
   product: string;
   /** A batch bought with its book; needs `delivery`. */
   includeBook?: boolean;
   delivery?: BookDelivery;
   quantity?: number;
-}): Promise<StartEsewaPaymentResult> {
-  const esewaConfig = await getEsewaConfig().catch(() => null);
+};
 
-  if (esewaConfig && !esewaConfig.flows.INTENT && !esewaConfig.flows.EPAY) {
-    throw new Error("eSewa payment is not available right now.");
-  }
-
-  // The app flow when it is set up on the backend; the web checkout otherwise.
-  const esewaFlow = esewaConfig?.flows.INTENT === false ? "EPAY" : "INTENT";
-
+async function bookEsewaPayment(
+  input: EsewaPurchaseInput,
+  esewaFlow: "INTENT" | "EPAY",
+) {
   const response = await apiFetch<CreateEsewaPurchaseResponse>(
     "/v1/purchases",
     {
@@ -138,49 +137,110 @@ export async function startEsewaPayment(input: {
     throw new Error(response.message || "Unable to start eSewa payment");
   }
 
-  const paymentData = response.data.paymentData;
+  return response.data.paymentData ?? null;
+}
 
-  if (!paymentData) {
-    return { kind: "enrolled" };
+async function rememberPending(merchantTxnId: string) {
+  await AsyncStorage.setItem(
+    PENDING_KEY,
+    JSON.stringify({
+      merchantTxnId,
+      startedAt: Date.now(),
+    } satisfies PendingEsewaPayment),
+  );
+}
+
+/** eSewa's web checkout, shown inside the app like the NPS gateway. */
+async function startEsewaWebPayment(
+  input: EsewaPurchaseInput,
+): Promise<StartEsewaPaymentResult> {
+  const paymentData = await bookEsewaPayment(input, "EPAY");
+
+  if (!paymentData) return { kind: "enrolled" };
+
+  if (paymentData.flow !== "EPAY") {
+    throw new Error("eSewa did not return a web checkout");
   }
 
-  if (paymentData.flow === "EPAY") {
-    // Remembered so coming back to the app still confirms it.
-    await AsyncStorage.setItem(
-      PENDING_KEY,
-      JSON.stringify({
-        merchantTxnId: paymentData.merchantTxnId,
-        startedAt: Date.now(),
-      } satisfies PendingEsewaPayment),
-    );
+  // Remembered so coming back to the app still confirms it.
+  await rememberPending(paymentData.merchantTxnId);
 
-    return { kind: "epay", paymentData };
+  return { kind: "epay", paymentData };
+}
+
+/**
+ * Books an eSewa payment for the product.
+ *
+ * Opens the eSewa app (INTENT) by default. Uses eSewa's web checkout (EPAY),
+ * which the caller shows inside the app in EsewaEpayModal, when:
+ * - the student chose to pay on the eSewa website (`preferWeb`),
+ * - the backend has the app flow switched off, or
+ * - the app flow could not be started, e.g. the eSewa app is not installed,
+ *   so the student can still pay instead of seeing an error.
+ */
+export async function startEsewaPayment(
+  input: EsewaPurchaseInput & { preferWeb?: boolean },
+): Promise<StartEsewaPaymentResult> {
+  const { preferWeb, ...purchase } = input;
+
+  const esewaConfig = await getEsewaConfig().catch(() => null);
+
+  const intentOn = esewaConfig?.flows.INTENT !== false;
+  // Unknown config: try it anyway, the backend refuses it if it is off.
+  const webOn = esewaConfig?.flows.EPAY !== false;
+
+  if (!intentOn && !webOn) {
+    throw new Error("eSewa payment is not available right now.");
   }
 
-  if (!paymentData.deeplink) {
-    throw new Error("eSewa did not return a payment link");
-  }
+  if (preferWeb && webOn) return startEsewaWebPayment(purchase);
+  if (!intentOn) return startEsewaWebPayment(purchase);
 
-  const pending: PendingEsewaPayment = {
-    merchantTxnId: paymentData.merchantTxnId,
-    startedAt: Date.now(),
-  };
+  let intentTxnId: string | null = null;
 
-  await AsyncStorage.setItem(PENDING_KEY, JSON.stringify(pending));
-
-  /*
-   * The deeplink is an https link: it opens the eSewa app when installed and
-   * eSewa's web checkout otherwise.
-   */
   try {
+    const paymentData = await bookEsewaPayment(purchase, "INTENT");
+
+    if (!paymentData) return { kind: "enrolled" };
+
+    // The backend may answer with the web checkout itself.
+    if (paymentData.flow === "EPAY") {
+      await rememberPending(paymentData.merchantTxnId);
+      return { kind: "epay", paymentData };
+    }
+
+    if (!paymentData.deeplink) {
+      throw new Error("eSewa did not return a payment link");
+    }
+
+    intentTxnId = paymentData.merchantTxnId;
+    await rememberPending(paymentData.merchantTxnId);
+
+    /*
+     * The deeplink is an https link: it opens the eSewa app when installed and
+     * eSewa's web page otherwise.
+     */
     await Linking.openURL(paymentData.deeplink);
-  } catch {
+
+    return { kind: "redirected", merchantTxnId: paymentData.merchantTxnId };
+  } catch (intentError) {
     await clearPendingEsewaPayment();
 
-    throw new Error("Could not open eSewa. Please try again.");
-  }
+    // The unused app payment must not stay payable next to the new one.
+    if (intentTxnId) {
+      await cancelEsewaPayment(intentTxnId).catch(() => {});
+    }
 
-  return { kind: "redirected", merchantTxnId: paymentData.merchantTxnId };
+    if (!webOn) {
+      throw intentError instanceof Error
+        ? intentError
+        : new Error("Could not open eSewa. Please try again.");
+    }
+
+    console.warn("eSewa app payment failed; using the web checkout", intentError);
+
+    return startEsewaWebPayment(purchase);
+  }
 }
 
 /** Cancels an unpaid eSewa payment so it can no longer be completed. */

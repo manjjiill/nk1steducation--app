@@ -29,7 +29,8 @@ import type { PaymentFormData } from "@/lib/api/purchase/purchase.type";
 
 import { showErrorToast } from "@/utils/showErrorToast";
 import {
-  ESEWA_INSTRUMENT_CODE,
+  ESEWA_WEB_INSTRUMENT_CODE,
+  isEsewaInstrument,
   startEsewaPayment,
   type EsewaEpayPaymentData,
 } from "@/lib/payment/esewa";
@@ -174,11 +175,13 @@ export default function BatchCheckoutContent({
      * Direct eSewa: the backend books the payment and the eSewa app opens.
      * The return is handled by app/payment/esewa.tsx.
      */
-    if (paymentSelection?.instrument === ESEWA_INSTRUMENT_CODE) {
+    if (isEsewaInstrument(paymentSelection?.instrument)) {
       setIsStartingEsewa(true);
 
       try {
         const result = await startEsewaPayment({
+          preferWeb:
+            paymentSelection?.instrument === ESEWA_WEB_INSTRUMENT_CODE,
           productType: "BATCH",
           product: batchId,
         });
@@ -370,7 +373,7 @@ export default function BatchCheckoutContent({
                     : "Preparing Payment..."
                   : isFreeBatch
                     ? "Enroll for Free"
-                    : paymentSelection?.instrument === ESEWA_INSTRUMENT_CODE
+                    : isEsewaInstrument(paymentSelection?.instrument)
                       ? "Continue to eSewa"
                       : `Confirm Payment • रु ${finalTotal.toLocaleString()}`
               }

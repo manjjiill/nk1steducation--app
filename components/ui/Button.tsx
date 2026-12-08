@@ -67,7 +67,15 @@ export function Button({
       {loading ? (
         <ActivityIndicator color="#fff" />
       ) : (
-        <P className={`text-base ${textVariants[variant]} ${textClassName}`}>
+        <P
+          /*
+           * Full width, centred: Android sizes the label for narrower text than
+           * the bold font with letter spacing draws, so a label sized to its
+           * own text wrapped its last word onto a clipped second line
+           * ("CONTINUE TO" without "ESEWA").
+           */
+          className={`self-stretch text-center text-base ${textVariants[variant]} ${textClassName}`}
+        >
           {
             /*
              * Upper-cased here rather than only styled: Android measures the

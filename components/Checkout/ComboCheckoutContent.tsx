@@ -32,7 +32,8 @@ import type { PaymentFormData } from "@/lib/api/purchase/purchase.type";
 
 import { showErrorToast } from "@/utils/showErrorToast";
 import {
-  ESEWA_INSTRUMENT_CODE,
+  ESEWA_WEB_INSTRUMENT_CODE,
+  isEsewaInstrument,
   startEsewaPayment,
   type EsewaEpayPaymentData,
 } from "@/lib/payment/esewa";
@@ -188,11 +189,13 @@ export default function ComboCheckoutContent({
      * Direct eSewa: the backend books the payment and the eSewa app opens.
      * The return is handled by app/payment/esewa.tsx.
      */
-    if (paymentSelection?.instrument === ESEWA_INSTRUMENT_CODE) {
+    if (isEsewaInstrument(paymentSelection?.instrument)) {
       setIsStartingEsewa(true);
 
       try {
         const result = await startEsewaPayment({
+          preferWeb:
+            paymentSelection?.instrument === ESEWA_WEB_INSTRUMENT_CODE,
           productType: "COMBO",
           product: comboId,
         });
@@ -413,7 +416,7 @@ export default function ComboCheckoutContent({
                     : "Preparing Payment..."
                   : isFreeCombo
                     ? "Enroll Combo for Free"
-                    : paymentSelection?.instrument === ESEWA_INSTRUMENT_CODE
+                    : isEsewaInstrument(paymentSelection?.instrument)
                       ? "Continue to eSewa"
                       : `Confirm Payment • रु ${finalTotal.toLocaleString()}`
               }

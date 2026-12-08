@@ -58,7 +58,8 @@ import {
 } from "@/lib/delivery/deliveryPlace";
 import { loadSavedDelivery, saveDelivery } from "@/lib/delivery/savedDelivery";
 import {
-  ESEWA_INSTRUMENT_CODE,
+  ESEWA_WEB_INSTRUMENT_CODE,
+  isEsewaInstrument,
   startEsewaPayment,
   type EsewaEpayPaymentData,
 } from "@/lib/payment/esewa";
@@ -497,11 +498,14 @@ export default function BookCheckoutContent({
     }
     if (!paymentSelection) return;
 
-    if (paymentSelection.instrument === ESEWA_INSTRUMENT_CODE) {
+    if (isEsewaInstrument(paymentSelection.instrument)) {
       setIsStartingEsewa(true);
 
       try {
-        const result = await startEsewaPayment(purchaseInput);
+        const result = await startEsewaPayment({
+          ...purchaseInput,
+          preferWeb: paymentSelection.instrument === ESEWA_WEB_INSTRUMENT_CODE,
+        });
 
         if (result.kind === "epay") {
           setEsewaEpay(result.paymentData);
@@ -1156,7 +1160,7 @@ export default function BookCheckoutContent({
                       ? "Preparing Order..."
                       : paymentMode === "COD"
                         ? "Place order"
-                        : paymentSelection?.instrument === ESEWA_INSTRUMENT_CODE
+                        : isEsewaInstrument(paymentSelection?.instrument)
                           ? "Continue to eSewa"
                           : "Pay now"
                   }

@@ -2,7 +2,7 @@ import { useEffect, useRef } from "react";
 import { useQuery } from "@tanstack/react-query";
 import Toast from "react-native-toast-message";
 
-import { ESEWA_INSTRUMENT_CODE, getEsewaConfig } from "./esewa";
+import { getEsewaConfig, isEsewaInstrument } from "./esewa";
 
 /**
  * The flat eSewa discount on a checkout, as the backend applies it
@@ -23,7 +23,7 @@ export function useEsewaDiscount(
   });
 
   const offered = esewaConfig?.enabled ? esewaConfig.discountAmount : 0;
-  const isEsewa = selection?.instrument === ESEWA_INSTRUMENT_CODE;
+  const isEsewa = isEsewaInstrument(selection?.instrument);
   const esewaDiscount = isEsewa && offered > 0 && total > offered ? offered : 0;
 
   const wasApplied = useRef(false);
